@@ -88,10 +88,34 @@ impl FnGen<'_,'_>{
                 else{self.ins("mov rax, r10");self.ins(if signed{"sar rax, cl"}else{"shr rax, cl"});self.ins(if signed{"sar r10, 63"}else{"xor r10d, r10d"});}
                 self.label(done);
             }
-            Divide|Remainder=>return Err(unsupported("runtime i128/u128 division and remainder need a future compiler runtime helper")),
+            Divide|Remainder=>self.wide_division(op,signed),
             _=>return Err(unsupported("unsupported i128 binary operation")),
         }
         self.ins(format!("mov QWORD PTR {}, rax",d.at(0)));self.ins(format!("mov QWORD PTR {}, r10",d.at(8)));Ok(())
+    }
+    // Restoring binary division, using two 64-bit limbs and only caller-saved
+    // registers. r10:rax holds dividend/quotient, r11:rcx divisor, r9:r8
+    // remainder. No libgcc or compiler-rt dependency is needed.
+    fn wide_division(&mut self,op:B,signed:bool){
+        let nonzero=self.fresh();self.ins("test r11, r11");self.ins(format!("jnz {nonzero}"));self.ins("test rcx, rcx");self.ins(format!("jz {}",self.trap()));self.label(nonzero);
+        if signed{
+            let safe=self.fresh();self.ins("cmp r11, -1");self.ins(format!("jne {safe}"));self.ins("cmp rcx, -1");self.ins(format!("jne {safe}"));self.ins("test rax, rax");self.ins(format!("jne {safe}"));self.imm("r8",1u64<<63);self.ins("cmp r10, r8");self.ins(format!("je {}",self.trap()));self.label(safe);
+            // Retain dividend sign and quotient sign; magnitudes are unsigned.
+            self.ins("mov rsi, r10");self.ins("shr rsi, 63");self.ins("mov rdx, r11");self.ins("shr rdx, 63");self.ins("xor rdx, rsi");
+            let pos=self.fresh();self.ins("test rsi, rsi");self.ins(format!("jz {pos}"));self.ins("neg rax");self.ins("adc r10, 0");self.ins("neg r10");self.label(pos);
+            let pos=self.fresh();self.ins("test r11, r11");self.ins(format!("jns {pos}"));self.ins("neg rcx");self.ins("adc r11, 0");self.ins("neg r11");self.label(pos);
+        }
+        let again=self.fresh();let sub=self.fresh();let skip=self.fresh();
+        self.ins("xor r8d, r8d");self.ins("xor r9d, r9d");self.ins("mov edi, 128");self.label(again);
+        self.ins("shl rax, 1");self.ins("rcl r10, 1");self.ins("rcl r8, 1");self.ins("rcl r9, 1");
+        // Carry is the 129th remainder bit, which makes subtraction mandatory.
+        self.ins(format!("jc {sub}"));self.ins("cmp r9, r11");self.ins(format!("ja {sub}"));self.ins(format!("jb {skip}"));self.ins("cmp r8, rcx");self.ins(format!("jb {skip}"));
+        self.label(sub);self.ins("sub r8, rcx");self.ins("sbb r9, r11");self.ins("or rax, 1");
+        self.label(skip);self.ins("dec edi");self.ins(format!("jnz {again}"));
+        if op==B::Remainder{self.ins("mov rax, r8");self.ins("mov r10, r9");}
+        if signed{
+            let done=self.fresh();self.ins(if op==B::Divide{"test rdx, rdx"}else{"test rsi, rsi"});self.ins(format!("jz {done}"));self.ins("neg rax");self.ins("adc r10, 0");self.ins("neg r10");self.label(done);
+        }
     }
     fn float_binary(&mut self,op:B,left:ValueId,right:ValueId,result:ValueId)->Result<()>{
         use B::*;

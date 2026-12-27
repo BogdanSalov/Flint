@@ -44,9 +44,9 @@ fn unsupported_abi_and_startup_signature_diagnosed(){
     assert!(emit_assembly(&m,Default::default()).is_err());
 }
 #[test]
-fn wide_division_diagnostic_not_silent_miscompile(){
-    let m=raw("fn f(a:u128,b:u128)->u128{return a/b;}");
-    assert!(emit_assembly(&m,Default::default()).unwrap_err()[0].message.contains("division"));
+fn unsupported_wide_float_cast_diagnostic_not_silent_miscompile(){
+    let m=raw("fn f(a:u128)->f64{return a as f64;}");
+    assert!(emit_assembly(&m,Default::default()).unwrap_err()[0].message.contains("conversion"));
 }
 #[test]
 fn all_existing_examples_emit_assembly(){
@@ -109,7 +109,7 @@ mod native{
     }
     #[test]
     fn wrapping_shifts_signed_and_wide_arithmetic(){
-        both("fn f(a:i8,b:i8)->i8{return a+b;} fn main()->i32{let x:i8=f(127i8,1i8);if x!=-128i8{return 1;} let n:u128=1u128<<80u128;let m:u128=n*3u128;let x:u128=m>>80u128;return (x as i32)*14;}",42);
+        both("fn f(a:i8,b:i8)->i8{return a+b;} fn main()->i32{let x:i8=f(127i8,1i8);if x!=-128i8{return 1;} let n:u128=1u128<<80u128;let m:u128=n*3u128;let wide:u128=m>>80u128;return (wide as i32)*14;}",42);
     }
     #[test]
     fn bounds_and_divide_by_zero_trap(){
@@ -180,4 +180,68 @@ int main(void){uint8_t a[]={1,2,3,4};Slice s={a,4};return sum_slice(s)==10&&sum_
             let data=fs::read(p).unwrap();assert_eq!(&data[..4],b"\x7fELF");assert_eq!(u16::from_le_bytes([data[16],data[17]]),1);
         }
     }
+    #[test]
+    fn wide_integer_abi_division_and_remainder(){
+        c_harness(r#"
+pub fn ud(a:u128,b:u128)->u128{return a/b;}
+pub fn ur(a:u128,b:u128)->u128{return a%b;}
+pub fn sd(a:i128,b:i128)->i128{return a/b;}
+pub fn sr(a:i128,b:i128)->i128{return a%b;}
+pub fn spill(a:u64,b:u64,c:u64,d:u64,e:u64,w:u128,f:u64)->u128{return w+(a+b+c+d+e+f) as u128;}
+"#,r#"
+#include <stdint.h>
+typedef unsigned __int128 U;
+typedef __int128 S;
+extern U ud(U,U), ur(U,U);
+extern S sd(S,S), sr(S,S);
+extern U spill(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,U,uint64_t);
+int main(void){
+    U p=((U)1<<127), max=~(U)0;
+    U nums[]={0,1,7,(U)1<<64,((U)1<<92)+123,p,p+7,max};
+    for(unsigned i=0;i<8;i++)for(unsigned j=1;j<8;j++)
+        if(ud(nums[i],nums[j])!=nums[i]/nums[j]||ur(nums[i],nums[j])!=nums[i]%nums[j])return 1;
+    S ss[]={0,1,-1,7,-7,(S)((U)1<<92),-(S)((U)1<<92),(S)p,(S)(p-1)};
+    for(unsigned i=0;i<9;i++)for(unsigned j=1;j<9;j++){
+        if(ss[i]==(S)p&&ss[j]==-1)continue;
+        if(sd(ss[i],ss[j])!=ss[i]/ss[j]||sr(ss[i],ss[j])!=ss[i]%ss[j])return 2;
+    }
+    if(spill(1,2,3,4,5,p,6)!=p+21)return 3;
+    return 0;
+}
+"#);
+    }
+    #[test]
+    fn float_casts_and_unordered_comparisons(){
+        c_harness(r#"
+pub fn to_u(a:f64)->u64{return a as u64;}
+pub fn to_i(a:f64)->i64{return a as i64;}
+pub fn to_n(a:f32)->u32{return a as u32;}
+pub fn from_u(a:u64)->f64{return a as f64;}
+pub fn equal(a:f64,b:f64)->bool{return a==b;}
+pub fn not_equal(a:f64,b:f64)->bool{return a!=b;}
+pub fn less(a:f64,b:f64)->bool{return a<b;}
+"#,r#"
+#include <stdint.h>
+#include <stdbool.h>
+#include <math.h>
+extern uint64_t to_u(double);
+extern int64_t to_i(double);
+extern uint32_t to_n(float);
+extern double from_u(uint64_t);
+extern bool equal(double,double),not_equal(double,double),less(double,double);
+int main(void){
+    if(to_u(9223372036854775808.0)!=(UINT64_C(1)<<63))return 1;
+    if(to_u(-0.75)!=0||to_n(42.875f)!=42||to_i(-42.875)!=-42)return 2;
+    if(from_u(UINT64_MAX)!=(double)UINT64_MAX)return 3;
+    if(equal(NAN,NAN)||!not_equal(NAN,NAN)||less(NAN,0))return 4;
+    return 0;
+}
+"#);
+    }
+    #[test]
+    fn wide_division_traps(){
+        let status=run("fn f(a:i128,b:i128)->i128{return a/b;}fn main()->i32{return f(-170141183460469231731687303715884105728i128,-1i128) as i32;}",OptimizationLevel::O2);
+        assert!(!status.success());
+    }
+
 }

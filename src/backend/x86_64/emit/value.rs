@@ -1,5 +1,5 @@
 use super::*;
-use crate::ast::{BinaryOp as B,UnaryOp as U};
+use crate::ast::BinaryOp as B;
 
 impl FnGen<'_,'_>{
     // r11 is an address, rax/rcx/r10 are scratch. Raw pointer arithmetic

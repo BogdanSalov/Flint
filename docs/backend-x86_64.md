@@ -81,9 +81,9 @@ truncated result cannot be represented (including NaN). Invalid checked
 operations and unreachable paths emit UD2. The IR optimizer remains conservative
 around overflow and potential traps.
 
-Limitations: runtime i128/u128 division/remainder and i128/float casts report
-diagnostics (other 128-bit integer arithmetic, bitwise ops, shifts, comparisons
-and ABI copies are supported). No vectors, packed records, x87 or long double;
+128-bit division and remainder use a native two-limb restoring division loop,
+without requiring libgcc or compiler-rt. Limitations: runtime i128/float casts
+report diagnostics. No vectors, packed records, x87 or long double;
 no exception unwinding, debug info, PIC/PIE/shared-library or native direct ELF
 writer; no advanced register allocation, compiler runtime or MyOS startup.
 Backend caps individual static objects at 64 MiB and stack frames at 8 MiB to
