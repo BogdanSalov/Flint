@@ -187,7 +187,7 @@ fn main()->i32{
         mem::write_u64_be(p,0x1122334455667788u64);
         if mem::read_u64_be(p)!=0x1122334455667788u64||bytes[1]!=0x11u8||bytes[8]!=0x88u8{return 2;}
         mem::write_u32_le(p,0xabcdef12u32);
-        if mem::read_u32_le(p)!=0xabcdef12u32||mem::read_u32_be(p)!=0x12efcdbau32{return 3;}
+        if mem::read_u32_le(p)!=0xabcdef12u32||mem::read_u32_be(p)!=0x12efcdabu32{return 3;}
         mem::write_u32_be(p,0xabcdef12u32);
         if mem::read_u32_be(p)!=0xabcdef12u32{return 4;}
         mem::write_u16_le(p,0xab12u16);
