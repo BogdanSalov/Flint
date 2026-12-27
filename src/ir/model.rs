@@ -54,7 +54,7 @@ pub enum ConstKind{
 }
 /// Integer bits are width-normalized two's complement; floats store IEEE bits.
 /// Strings/chars retain decoded Unicode content (physical representation deferred).
-#[derive(Debug,Clone,PartialEq,Eq)]
+#[derive(Debug,Clone,PartialEq,Eq,Hash)]
 pub enum Constant{Integer(u128),Float32(u32),Float64(u64),Bool(bool),Char(char),String(String),Null}
 
 #[derive(Debug,Clone,PartialEq,Eq)]
@@ -85,7 +85,7 @@ pub struct BasicBlock{
 }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub struct Instruction{pub result:Option<ValueId>,pub kind:Inst,pub span:Span}
-#[derive(Debug,Clone,PartialEq,Eq)]
+#[derive(Debug,Clone,PartialEq,Eq,Hash)]
 pub enum Inst{
     Const(Constant),FunctionRef(SymbolId),EnumConstructorRef(SymbolId),
     Load{place:Place,volatile:bool}, Store{place:Place,value:ValueId,volatile:bool},
@@ -105,11 +105,11 @@ pub enum Inst{
     /// Opaque, effectful instruction. Treat as a full optimization barrier.
     InlineAsm{body:String},
 }
-#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+#[derive(Debug,Clone,Copy,PartialEq,Eq,Hash)]
 pub enum CastKind{Explicit,Coerce,AssumeNonNull}
-#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+#[derive(Debug,Clone,Copy,PartialEq,Eq,Hash)]
 pub enum Callee{Direct(SymbolId),Indirect(ValueId)}
-#[derive(Debug,Clone,PartialEq,Eq)]
+#[derive(Debug,Clone,PartialEq,Eq,Hash)]
 pub struct Place{pub base:PlaceBase,pub projections:Vec<Projection>}
 impl Place{
     pub fn local(id:LocalId)->Self{Self{base:PlaceBase::Local(id),projections:Vec::new()}}
@@ -118,9 +118,9 @@ impl Place{
     pub fn pointer_index(value:ValueId,index:ValueId)->Self{Self{base:PlaceBase::PointerIndex{value,index},projections:Vec::new()}}
     pub fn projected(mut self,projection:Projection)->Self{self.projections.push(projection);self}
 }
-#[derive(Debug,Clone,PartialEq,Eq)]
+#[derive(Debug,Clone,PartialEq,Eq,Hash)]
 pub enum PlaceBase{Local(LocalId),Global(SymbolId),Deref(ValueId),PointerIndex{value:ValueId,index:ValueId}}
-#[derive(Debug,Clone,PartialEq,Eq)]
+#[derive(Debug,Clone,PartialEq,Eq,Hash)]
 pub enum Projection{Field(SymbolId),Index(ValueId)}
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum Terminator{

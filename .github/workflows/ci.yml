@@ -31,3 +31,12 @@ jobs:
           cargo +stable run --locked -- ir examples/hello.flint
           cargo +stable run --locked -- ir examples/systems.flint
           cargo +stable run --locked -- ir examples/nullability.flint
+      - name: Optimize and verify IR examples
+        run: |
+          cargo +stable run --locked -- opt examples/optimizer.flint -O0
+          cargo +stable run --locked -- opt examples/optimizer.flint -O1
+          cargo +stable run --locked -- opt examples/optimizer.flint -O2
+          cargo +stable run --locked -- opt-stats examples/optimizer.flint
+          cargo +stable run --locked -- opt-stats examples/hello.flint
+          cargo +stable run --locked -- opt-stats examples/systems.flint
+          cargo +stable run --locked -- opt-stats examples/nullability.flint

@@ -19,3 +19,5 @@ pub use semantic::{analyze, analyze_with_options, check, check_with_options, che
 
 pub mod ir;
 pub use ir::{build_ir, build_ir_with_options, IrModule, IrOutput, IrDiagnostic, IrErrorKind};
+
+pub use ir::{optimize, OptimizationOptions, OptimizationLevel, OptimizationOutput, OptimizationStats, IrMetrics};

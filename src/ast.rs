@@ -190,10 +190,10 @@ pub enum LiteralKind {
     Null,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum UnaryOp { Positive, Negative, Not, BitNot, Dereference, AddressOf, AddressOfMut, Volatile }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinaryOp {
     Add, Subtract, Multiply, Divide, Remainder,
     Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual,

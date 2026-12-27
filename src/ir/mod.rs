@@ -4,9 +4,11 @@ mod literal;
 mod lower;
 mod verify;
 mod display;
+mod opt;
 pub use model::*;
 pub use lower::lower;
 pub use verify::verify;
+pub use opt::{optimize, OptimizationOptions, OptimizationLevel, OptimizationOutput, OptimizationStats, IrMetrics};
 
 use crate::{check,check_with_options,CheckOutput,SemanticOptions,Span};
 use std::fmt;

@@ -1,5 +1,5 @@
 //! CLI for inspecting lexical tokens and the parsed syntax tree.
-use flint::{build_ir, check, lex, parse};
+use flint::{build_ir, check, lex, parse, optimize, OptimizationOptions, OptimizationLevel};
 use std::{env, fs, process::ExitCode};
 
 fn main() -> ExitCode {
@@ -12,10 +12,21 @@ fn main() -> ExitCode {
     let typed_mode = command.as_deref() == Some(std::ffi::OsStr::new("types"));
     let check_mode = typed_mode || command.as_deref() == Some(std::ffi::OsStr::new("check"));
     let ir_mode = command.as_deref() == Some(std::ffi::OsStr::new("ir"));
-    if !(lex_mode || parse_mode || check_mode || ir_mode)
-        || path.is_none() || args.next().is_some()
+    let opt_mode = command.as_deref() == Some(std::ffi::OsStr::new("opt"));
+    let opt_stats = command.as_deref() == Some(std::ffi::OsStr::new("opt-stats"));
+    let valid_opt = opt_mode || opt_stats;
+    let flag = args.next();
+    let level = match flag.as_deref().and_then(|f|f.to_str()) {
+        None if flag.is_none() => Some(OptimizationLevel::O2),
+        Some("-O0") if valid_opt => Some(OptimizationLevel::O0),
+        Some("-O1") if valid_opt => Some(OptimizationLevel::O1),
+        Some("-O2") if valid_opt => Some(OptimizationLevel::O2),
+        _ => None,
+    };
+    if !(lex_mode || parse_mode || check_mode || ir_mode || valid_opt)
+        || path.is_none() || level.is_none() || args.next().is_some()
     {
-        eprintln!("Usage: flint <lex|parse|ast|check|types|ir> <source.flint>");
+        eprintln!("Usage: flint <lex|parse|ast|check|types|ir> <source.flint>\n       flint <opt|opt-stats> <source.flint> [-O0|-O1|-O2]");
         return ExitCode::from(2);
     }
     let path = path.unwrap();
@@ -26,13 +37,26 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if ir_mode {
+    if ir_mode || valid_opt {
         let result = build_ir(&source);
         for error in &result.checked.syntax.lexical_diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
         for error in &result.checked.syntax.diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
         for error in &result.checked.semantic.diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
         for error in &result.diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
-        if let Some(module) = &result.module { print!("{module}"); }
+        if let Some(module) = &result.module {
+            if valid_opt {
+                match optimize(module, OptimizationOptions{level:level.unwrap(),..Default::default()}) {
+                    Ok(output) => {
+                        if opt_stats { print!("{}", output.stats); }
+                        else { print!("{}", output.module); eprint!("{}", output.stats); }
+                    }
+                    Err(errors) => {
+                        for e in errors { eprintln!("{}:{e}",path.to_string_lossy()); }
+                        return ExitCode::FAILURE;
+                    }
+                }
+            } else { print!("{module}"); }
+        }
         return if result.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     if check_mode {
