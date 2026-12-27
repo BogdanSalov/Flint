@@ -102,7 +102,7 @@ fn modules_imports_traits_and_implementations() {
 #[test]
 fn composite_type_syntax() {
     let t = ty("*mut [u8; 64]");
-    let TypeKind::Pointer { mutable: true, target } = t.kind else { panic!("pointer"); };
+    let TypeKind::Pointer { mutable: true, target, nullability: Nullability::NonNull } = t.kind else { panic!("pointer"); };
     assert!(matches!(target.kind, TypeKind::Array { .. }));
     let t = ty("&&mut hw::Device");
     let TypeKind::Reference { mutable: false, target } = t.kind else { panic!("outer reference"); };

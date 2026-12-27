@@ -1,5 +1,5 @@
 use super::{K, PResult, Parser, S, T};
-use crate::ast::{Type, TypeKind};
+use crate::ast::{Nullability, Type, TypeKind};
 
 impl Parser<'_> {
     pub(super) fn ty(&mut self) -> PResult<Type> {
@@ -11,11 +11,17 @@ impl Parser<'_> {
         let kind = match self.kind() {
             T::Primitive(primitive) => { self.bump(); TypeKind::Primitive(primitive) }
             T::Identifier => TypeKind::Named(self.path()?),
-            T::Symbol(S::Star) => {
-                self.bump();
+            T::Symbol(S::Star | S::Question) => {
+                let nullability = if self.eat_sym(S::Question) {
+                    self.expect_sym(S::Star)?;
+                    Nullability::Nullable
+                } else {
+                    self.bump();
+                    Nullability::NonNull
+                };
                 let mutable = if self.eat_kw(K::Mut) { true }
                     else { self.expect_kw(K::Const)?; false };
-                TypeKind::Pointer { mutable, target: Box::new(self.ty()?) }
+                TypeKind::Pointer { mutable, nullability, target: Box::new(self.ty()?) }
             }
             T::Symbol(S::And) => {
                 self.bump();

@@ -1,0 +1,18 @@
+// Non-null raw pointers are the default.
+extern fn required(p: *mut u8) -> void;
+extern fn optional(p: ?*mut u8) -> void;
+
+fn demo(p: *mut u8, maybe: ?*mut u8) -> void {
+    required(p);
+    optional(p);      // legal widening
+    optional(maybe);
+    optional(null);
+
+    if maybe != null {
+        required(maybe);
+        *maybe = 42u8;
+    }
+
+    // required(null);  // rejected: null is not allowed
+    // required(maybe); // rejected outside the proven branch
+}

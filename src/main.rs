@@ -1,5 +1,5 @@
 //! CLI for inspecting lexical tokens and the parsed syntax tree.
-use flint::{lex, parse};
+use flint::{check, lex, parse};
 use std::{env, fs, process::ExitCode};
 
 fn main() -> ExitCode {
@@ -9,10 +9,11 @@ fn main() -> ExitCode {
     let lex_mode = command.as_deref() == Some(std::ffi::OsStr::new("lex"));
     let parse_mode = command.as_deref() == Some(std::ffi::OsStr::new("parse"))
         || command.as_deref() == Some(std::ffi::OsStr::new("ast"));
-    if !(lex_mode || parse_mode)
+    let check_mode = command.as_deref() == Some(std::ffi::OsStr::new("check"));
+    if !(lex_mode || parse_mode || check_mode)
         || path.is_none() || args.next().is_some()
     {
-        eprintln!("Usage: flint <lex|parse|ast> <source.flint>");
+        eprintln!("Usage: flint <lex|parse|ast|check> <source.flint>");
         return ExitCode::from(2);
     }
     let path = path.unwrap();
@@ -23,6 +24,23 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if check_mode {
+        let result = check(&source);
+        for error in &result.syntax.lexical_diagnostics {
+            eprintln!("{}:{error}", path.to_string_lossy());
+        }
+        for error in &result.syntax.diagnostics {
+            eprintln!("{}:{error}", path.to_string_lossy());
+        }
+        for error in &result.diagnostics {
+            eprintln!("{}:{error}", path.to_string_lossy());
+        }
+        if result.is_ok() {
+            println!("Syntax and initial nullability checks passed.");
+            return ExitCode::SUCCESS;
+        }
+        return ExitCode::FAILURE;
+    }
     if parse_mode {
         let result = parse(&source);
         println!("{:#?}", result.program);

@@ -16,6 +16,7 @@ cargo test --locked
 cargo run -- lex examples/hello.flint
 cargo run -- parse examples/hello.flint
 cargo run -- ast examples/systems.flint
+cargo run -- check examples/nullability.flint
 ```
 
 Example of the proposed source syntax (currently parsed only):
@@ -52,8 +53,8 @@ assert_eq!(output.program.items.len(), 1);
 
 - [Lexical specification](docs/lexer.md)
 - [Parser and AST specification](docs/parser.md)
+- [Pointer nullability specification](docs/nullability.md)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 
-**Status:** lexer + parser + AST. Name resolution, strict type checking,
-inline assembly validation, IR and machine-code generation are not implemented yet.
+**Status:** lexer + parser + AST + initial pointer-nullability checker. General name resolution, strict type checking, inline assembly validation, IR and machine-code generation are not implemented yet.

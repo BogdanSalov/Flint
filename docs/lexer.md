@@ -54,8 +54,7 @@ Symbol spellings (longest match first):
 - Logic: `! && ||`
 - Bitwise: `& | ^ ~ << >>`
 
-Pointer/reference syntax can use `*` and `&`; their actual interpretation is
-the parser's responsibility. Reserved keywords do not yet imply implemented
+Pointer/reference syntax uses `*` and `&`. The parser recognizes the `?` prefix for nullable raw pointers, e.g. `?*mut u8`. Reserved keywords do not yet imply implemented
 language features.
 
 ## Numeric literals

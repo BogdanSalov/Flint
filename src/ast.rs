@@ -109,11 +109,15 @@ pub struct Binding {
     pub span: Span,
 }
 
+/// Raw pointer contracts; references are always non-null.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Nullability { NonNull, Nullable }
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeKind {
     Primitive(PrimitiveType),
     Named(Path),
-    Pointer { mutable: bool, target: Box<Type> },
+    Pointer { mutable: bool, nullability: Nullability, target: Box<Type> },
     Reference { mutable: bool, target: Box<Type> },
     Array { element: Box<Type>, length: Box<Expr> },
     Slice(Box<Type>),

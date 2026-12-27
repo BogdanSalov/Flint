@@ -1,10 +1,11 @@
-# Flint syntax and AST (v0.2)
+# Flint syntax and AST (v0.3)
 
 The parser consumes the existing lexer output using recursive descent for
 declarations, statements and types, and a Pratt parser for expressions.
 The grammar is provisional: a syntactically valid program may still be
-semantically invalid. No name resolution, type inference/checking, control-flow
-checking, constant evaluation, memory-safety checking or code generation runs.
+semantically invalid. The separate initial nullability pass is documented in [nullability.md](nullability.md).
+General name resolution, type inference/checking, control-flow checking,
+constant evaluation, memory-safety checking and code generation are still deferred.
 
 ## API
 
@@ -55,7 +56,7 @@ trait         = "trait" IDENT "{" {item} "}"
 impl          = "impl" type ["for" type] "{" {item} "}"
 path          = IDENT {"::" IDENT}
 type          = PRIMITIVE | path
-              | "*" ("mut" | "const") type
+              | ["?"] "*" ("mut" | "const") type
               | "&" ["mut"] type
               | "[" type [";" expr] "]"
               | "(" [type {"," type} [","]] ")"
@@ -92,8 +93,10 @@ asm-statement = "asm" ASM_BLOCK [";"]
 - `module path;` is a module declaration; `module path { ... }` is inline.
   Trait and impl bodies parse nested declarations; their legal member kinds
   are left to future semantic analysis.
-- Pointer qualifiers are explicit (`*const T` or `*mut T`); references use
-  `&T` or `&mut T`. A one-element tuple requires a trailing comma.
+- Pointer qualifiers are explicit (`*const T` or `*mut T`); these are non-null.
+  Prefix a raw pointer with `?` to allow null (`?*mut T`, `?*const T`).
+  References use `&T` or `&mut T` and cannot be nullable.
+  A one-element tuple requires a trailing comma.
 
 ### Expressions
 
@@ -153,6 +156,6 @@ Generic parameters/arguments, attribute syntax, record construction expressions,
 array repetition literals, open-ended ranges, named arguments, closures,
 block-valued expressions, match-valued expressions, record destructuring,
 trait bounds and associated-type declarations without definitions are deferred.
-The lexer's reserved `@ # ?` symbols have no grammar yet; `...` currently
+The lexer's reserved `@ #` symbols have no grammar yet; `?` is a nullable-pointer type prefix; `...` currently
 only denotes extern variadics. Neither `unsafe` nor `volatile` has semantic
 enforcement yet.
