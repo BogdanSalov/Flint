@@ -1,0 +1,39 @@
+// Minimal Flint process runtime. The kernel owns the initial stack vectors.
+// No allocator, TLS, libc, C++ constructors or Rust target runtime are required.
+static mut RT_ARGC: usize = 0;
+static mut RT_ARGV: ?*const ?*const u8 = null;
+static mut RT_ENVP: ?*const ?*const u8 = null;
+static mut RT_AUXV: ?*const usize = null;
+
+// A compiler-generated bridge normalizes all supported user main signatures.
+// sysv64 is a machine calling convention, not a dependency on C.
+extern "sysv64" fn __flint_rt_main(
+    argc: usize,
+    argv: *const ?*const u8,
+    envp: *const ?*const u8
+) -> i32;
+
+extern "sysv64" fn __flint_rt_exit(status: i32) -> void;
+
+// Called exactly once by crt0, before the user's main.
+pub unsafe fn __flint_rt_start(
+    argc: usize,
+    argv: *const ?*const u8,
+    envp: *const ?*const u8,
+    auxv: *const usize
+) -> void {
+    RT_ARGC = argc;
+    RT_ARGV = argv;
+    RT_ENVP = envp;
+    RT_AUXV = auxv;
+    let status: i32 = __flint_rt_main(argc, argv, envp);
+    __flint_rt_exit(status);
+}
+
+// These accessors form the initial substrate for std::env and std::process.
+// The outer pointers may be null before startup; entries are nullable because
+// Linux terminates argv and envp with a null pointer.
+pub fn __flint_rt_argc() -> usize { return RT_ARGC; }
+pub fn __flint_rt_argv() -> ?*const ?*const u8 { return RT_ARGV; }
+pub fn __flint_rt_envp() -> ?*const ?*const u8 { return RT_ENVP; }
+pub fn __flint_rt_auxv() -> ?*const usize { return RT_AUXV; }

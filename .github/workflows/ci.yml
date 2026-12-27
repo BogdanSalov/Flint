@@ -62,3 +62,15 @@ jobs:
           status=$?
           set -e
           test "$status" = 42
+      - name: Link Flint runtime objects independently
+        run: |
+          cargo +stable run --locked -- runtime /tmp/flint-rt
+          cargo +stable run --locked -- obj examples/startup.flint --entry -o /tmp/flint-main.o
+          ld -m elf_x86_64 -static --fatal-warnings -e _start -o /tmp/flint-startup /tmp/flint-rt/crt0.o /tmp/flint-rt/runtime.o /tmp/flint-main.o
+          readelf -l /tmp/flint-startup
+          test -z "$(nm -u /tmp/flint-startup)"
+          set +e
+          /tmp/flint-startup Flint
+          status=$?
+          set -e
+          test "$status" = 42

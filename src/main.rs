@@ -7,7 +7,7 @@ fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     let command = args.next();
     let path = args.next();
-    if let Some(cmd @ ("asm"|"obj"|"build"|"layout"))=command.as_deref().and_then(|s|s.to_str()){return native_cli::run(cmd,path,args);}
+    if let Some(cmd @ ("asm"|"obj"|"build"|"layout"|"runtime"))=command.as_deref().and_then(|s|s.to_str()){return native_cli::run(cmd,path,args);}
     let lex_mode = command.as_deref() == Some(std::ffi::OsStr::new("lex"));
     let parse_mode = command.as_deref() == Some(std::ffi::OsStr::new("parse"))
         || command.as_deref() == Some(std::ffi::OsStr::new("ast"));
@@ -28,7 +28,7 @@ fn main() -> ExitCode {
     if !(lex_mode || parse_mode || check_mode || ir_mode || valid_opt)
         || path.is_none() || level.is_none() || args.next().is_some()
     {
-        eprintln!("Usage: flint <lex|parse|ast|check|types|ir> <source.flint>\n       flint <opt|opt-stats> <source.flint> [-O0|-O1|-O2]\n       flint <asm|obj|build|layout> <source.flint> [options]");
+        eprintln!("Usage: flint <lex|parse|ast|check|types|ir> <source.flint>\n       flint <opt|opt-stats> <source.flint> [-O0|-O1|-O2]\n       flint <asm|obj|build|layout> <source.flint> [options]\n       flint runtime <directory>");
         return ExitCode::from(2);
     }
     let path = path.unwrap();

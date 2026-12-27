@@ -1,7 +1,8 @@
 //! Native code generation and object/executable emission.
 pub mod x86_64;
 mod artifact;
-pub use artifact::{write_artifact, ArtifactKind};
+pub mod runtime;
+pub use artifact::{write_artifact, write_linux_runtime_objects, ArtifactKind, RuntimeObjects};
 use crate::Span;
 use std::fmt;
 

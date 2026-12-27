@@ -1,0 +1,7 @@
+// Declarations for Flint code using the minimal Linux runtime.
+// The source-level std module loader is not required to use this ABI.
+extern "sysv64" fn __flint_rt_argc() -> usize;
+extern "sysv64" fn __flint_rt_argv() -> ?*const ?*const u8;
+extern "sysv64" fn __flint_rt_envp() -> ?*const ?*const u8;
+extern "sysv64" fn __flint_rt_auxv() -> ?*const usize;
+extern "sysv64" fn __flint_rt_exit(status: i32) -> void;

@@ -6,7 +6,8 @@ mod arithmetic;
 
 #[derive(Debug,Clone,Copy,PartialEq,Eq,Default)]
 pub struct X86Options{
-    /// Emit a Linux syscall-based _start for a no-argument Flint main.
+    /// Emit only the user-main bridge for the separate Linux Flint runtime.
+    /// The runtime objects supply _start when linked into an executable.
     pub linux_start:bool,
 }
 pub(super) fn unsupported(m:impl Into<String>)->BackendDiagnostic{BackendDiagnostic::new(BackendErrorKind::Unsupported,m)}
@@ -59,12 +60,32 @@ fn generate(m:&IrModule,options:X86Options)->Result<String>{
         }
     }
     if options.linux_start{
-        if unique.contains("_start"){return Err(unsupported("native _start conflicts with Linux startup stub"));}
-        let main=m.functions.iter().find(|f|f.name=="main"&&f.body.is_some()).ok_or_else(||unsupported("Linux executable requires fn main() -> i32, u32 or void"))?;
-        if !main.signature.params.is_empty()||main.signature.variadic||!matches!(*main.signature.result,T::Primitive(P::I32|P::U32|P::Void)){return Err(unsupported("Linux startup requires main with no parameters and i32/u32/void result").at(main.span));}
-        writeln!(gen.out,".text\n.globl _start\n.type _start, @function\n_start:\n  and rsp, -16\n  call {}",gen.names[&main.symbol]).unwrap();
-        if *main.signature.result==T::VOID{writeln!(gen.out,"  xor edi, edi").unwrap();}else{writeln!(gen.out,"  mov edi, eax").unwrap();}
-        writeln!(gen.out,"  mov eax, 60\n  syscall\n  ud2\n.size _start, .-_start").unwrap();
+        use crate::backend::runtime::{argv_type,api_signature,reserved};
+        // Prevent collisions with crt0 and check the exported runtime ABI.
+        for f in &m.functions{
+            let name=&gen.names[&f.symbol];
+            if reserved(name){
+                let valid=f.body.is_none()&&f.foreign_abi.is_some()&&api_signature(name).is_some_and(|(params,result)|
+                    !f.signature.variadic&&f.signature.params==params&&*f.signature.result==result);
+                if !valid{return Err(unsupported(format!("reserved runtime symbol or incompatible declaration: {name}")).at(f.span));}
+            }
+        }
+        for g in &m.globals{if reserved(&gen.names[&g.symbol]){return Err(unsupported("global collides with reserved runtime symbol").at(g.span));}}
+        let main=m.functions.iter().find(|f|f.name=="main"&&f.body.is_some()).ok_or_else(||unsupported("Linux executable requires fn main"))?;
+        let p=&main.signature.params;let args=argv_type(false);
+        let valid=p.is_empty()||p.as_slice()==[T::Primitive(P::Usize),args.clone()]||p.as_slice()==[T::Primitive(P::Usize),args.clone(),args];
+        if !valid||main.signature.variadic||!matches!(*main.signature.result,T::Primitive(P::I32|P::U32|P::Void)){
+            return Err(unsupported("Linux main must take no parameters, (usize, *const ?*const u8), or (usize, *const ?*const u8, *const ?*const u8), returning i32/u32/void").at(main.span));
+        }
+        // The CRT owns process entry and exit. This adapter only normalizes
+        // main's arguments/result to the runtime's three-argument i32 contract.
+        writeln!(gen.out,".text\n.globl __flint_rt_main\n.hidden __flint_rt_main\n.type __flint_rt_main, @function\n__flint_rt_main:").unwrap();
+        if *main.signature.result==T::VOID{
+            writeln!(gen.out,"  sub rsp, 8\n  call {}\n  add rsp, 8\n  xor eax, eax\n  ret",gen.names[&main.symbol]).unwrap();
+        }else{
+            writeln!(gen.out,"  jmp {}",gen.names[&main.symbol]).unwrap();
+        }
+        writeln!(gen.out,".size __flint_rt_main, .-__flint_rt_main").unwrap();
     }
     gen.strings.emit(&mut gen.out);gen.out.push_str(".section .note.GNU-stack,\"\",@progbits\n");Ok(gen.out)
 }

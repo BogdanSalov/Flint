@@ -1,0 +1,48 @@
+//! Build the bundled Linux/x86-64 CRT from its assembly and Flint sources.
+//! The compiler's Rust code runs only at build time, never in a target ELF.
+use super::{BackendDiagnostic,BackendErrorKind,Result,x86_64::{emit_assembly,X86Options}};
+use crate::{build_ir,optimize,OptimizationOptions,PrimitiveType as P,SemanticType as T,ast::Nullability as N};
+
+pub const CRT0_SOURCE:&str=include_str!("../../stdlib/rt/linux/x86_64/crt0.s");
+pub const RUNTIME_SOURCE:&str=include_str!("../../stdlib/rt/linux/x86_64/start.flint");
+pub const RUNTIME_API:&str=include_str!("../../stdlib/rt/linux/x86_64/api.flint");
+
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub struct RuntimeAssembly{
+    pub crt0:&'static str,
+    pub runtime:String,
+}
+
+/// Compile the actual standard-library startup unit with Flint, without
+/// synthesizing a user entry bridge into the runtime itself.
+pub fn compile_linux_runtime()->Result<RuntimeAssembly>{
+    let r=build_ir(RUNTIME_SOURCE);
+    let Some(module)=r.module else{
+        let mut errors=vec![];
+        errors.extend(r.checked.syntax.lexical_diagnostics.iter().map(ToString::to_string));
+        errors.extend(r.checked.syntax.diagnostics.iter().map(ToString::to_string));
+        errors.extend(r.checked.semantic.diagnostics.iter().map(ToString::to_string));
+        errors.extend(r.diagnostics.iter().map(ToString::to_string));
+        return Err(BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("bundled Flint runtime did not compile:\n{}",errors.join("\n"))));
+    };
+    let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("bundled runtime optimization failed: {es:?}")))?;
+    let runtime=emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("bundled runtime code generation failed: {es:?}")))?;
+    Ok(RuntimeAssembly{crt0:CRT0_SOURCE,runtime})
+}
+
+pub(crate) fn argv_type(nullable:bool)->T{
+    T::Pointer{mutable:false,nullability:if nullable{N::Nullable}else{N::NonNull},target:Box::new(T::Pointer{mutable:false,nullability:N::Nullable,target:Box::new(T::Primitive(P::U8))})}
+}
+pub(crate) fn auxv_type()->T{T::Pointer{mutable:false,nullability:N::Nullable,target:Box::new(T::Primitive(P::Usize))}}
+/// The public runtime ABI is checked for declarations in an entry-bearing
+/// program; internal names stay reserved for the CRT and compiler bridge.
+pub(crate) fn api_signature(symbol:&str)->Option<(Vec<T>,T)>{
+    Some(match symbol{
+        "__flint_rt_argc"=>(vec![],T::Primitive(P::Usize)),
+        "__flint_rt_argv"|"__flint_rt_envp"=>(vec![],argv_type(true)),
+        "__flint_rt_auxv"=>(vec![],auxv_type()),
+        "__flint_rt_exit"=>(vec![T::Primitive(P::I32)],T::VOID),
+        _=>return None,
+    })
+}
+pub(crate) fn reserved(symbol:&str)->bool{symbol=="_start"||symbol.starts_with("__flint_rt_")}

@@ -1,4 +1,4 @@
-# Flint x86-64 backend, v0.7
+# Flint x86-64 backend, v0.8
 
 The compiler now lowers verified, optionally optimized IR to GNU Intel-syntax
 x86-64 assembly. The Rust implementation has no external crate dependencies.
@@ -19,13 +19,15 @@ cargo run -- build examples/native.flint -O0 -o native-unoptimized
 ```
 
 Default `build` emits a statically linked freestanding Linux ELF64 executable.
-Its startup stub aligns the stack, calls a zero-argument Flint `main` returning
-`i32`, `u32`, or `void`, then uses Linux syscall 60 to exit. No libc or C
-runtime is required. `build --hosted` uses the C linker driver and requires
-`fn main() -> i32`; extern C symbols must be resolved by the linker.
-`obj` emits ELF64 ET_REL with relocations, including unresolved extern functions,
-and does not add a startup stub. This is the appropriate starting artifact for
-custom OS integration, including MyOS. Linux startup is not a MyOS runtime.
+It links separate startup objects from the [Flint standard-library runtime](runtime.md).
+The compiler emits a main adapter, not the kernel entry or exit syscall.
+Main may take zero arguments, (argc, argv), or (argc, argv, envp), returning
+i32/u32/void. No libc or C runtime is required. Explicit `build --hosted`
+uses the C linker driver and requires `fn main() -> i32`.
+`obj` emits ELF64 ET_REL with relocations and no entry code by default.
+`asm/obj --entry` adds the main adapter; `flint runtime <directory>` builds
+separate crt0.o and runtime.o. Plain objects remain appropriate for custom OS
+integration, including MyOS. Linux startup is not a MyOS runtime.
 
 ## Target layout and ABI
 

@@ -1,17 +1,25 @@
-use flint::{backend::{x86_64::{emit_assembly,X86Options,DataLayout},write_artifact,ArtifactKind},build_ir,optimize,OptimizationOptions,OptimizationLevel};
+use flint::{backend::{x86_64::{emit_assembly,X86Options,DataLayout},write_artifact,write_linux_runtime_objects,ArtifactKind},build_ir,optimize,OptimizationOptions,OptimizationLevel};
 use std::{ffi::OsString,fs,path::PathBuf,process::ExitCode};
 fn usage()->ExitCode{
-    eprintln!("Usage: flint asm <source.flint> [-O0|-O1|-O2] [-o file.s]\n       flint obj <source.flint> [-O0|-O1|-O2] [-o file.o]\n       flint build <source.flint> [-O0|-O1|-O2] [-o program] [--hosted]\n       flint layout <source.flint>");
+    eprintln!("Usage: flint asm <source.flint> [-O0|-O1|-O2] [-o file.s] [--entry]\n       flint obj <source.flint> [-O0|-O1|-O2] [-o file.o] [--entry]\n       flint build <source.flint> [-O0|-O1|-O2] [-o program] [--hosted]\n       flint layout <source.flint>\n       flint runtime <directory>");
     ExitCode::from(2)
 }
 pub fn run(command:&str,source:Option<OsString>,mut args:impl Iterator<Item=OsString>)->ExitCode{
     let Some(source)=source.map(PathBuf::from) else{return usage()};
-    let mut level=OptimizationLevel::O2;let mut output=None;let mut hosted=false;
+    if command=="runtime"{
+        if args.next().is_some(){return usage();}
+        return match write_linux_runtime_objects(&source){
+            Ok(objects)=>{eprintln!("wrote {}\nwrote {}",objects.crt0.display(),objects.runtime.display());ExitCode::SUCCESS}
+            Err(e)=>{eprintln!("{e}");ExitCode::FAILURE}
+        };
+    }
+    let mut level=OptimizationLevel::O2;let mut output=None;let mut hosted=false;let mut entry=false;
     while let Some(arg)=args.next(){match arg.to_str(){
         Some("-O0") if command!="layout"=>level=OptimizationLevel::O0,
         Some("-O1") if command!="layout"=>level=OptimizationLevel::O1,
         Some("-O2") if command!="layout"=>level=OptimizationLevel::O2,
         Some("-o") if command!="layout"&&output.is_none()=>{output=args.next().map(PathBuf::from);if output.is_none(){return usage();}}
+        Some("--entry") if matches!(command,"asm"|"obj")&&!entry=>entry=true,
         Some("--hosted") if command=="build"&&!hosted=>hosted=true,
         _=>return usage()
     }}
@@ -46,7 +54,7 @@ pub fn run(command:&str,source:Option<OsString>,mut args:impl Iterator<Item=OsSt
             eprintln!("Hosted linking requires fn main() -> i32");return ExitCode::FAILURE;
         }
     }
-    let assembly=match emit_assembly(&optimized.module,X86Options{linux_start:command=="build"&&!hosted}){
+    let assembly=match emit_assembly(&optimized.module,X86Options{linux_start:entry||(command=="build"&&!hosted)}){
         Ok(a)=>a,Err(es)=>{for e in es{eprintln!("{}:{e}",source.display());}return ExitCode::FAILURE;}
     };
     if command=="asm"&&output.is_none(){print!("{assembly}");return ExitCode::SUCCESS;}

@@ -1,0 +1,9 @@
+// Linux passes a non-null vector of nullable byte-string pointers.
+fn main(argc: usize, argv: *const ?*const u8, envp: *const ?*const u8) -> i32 {
+    if argc < 2usize { return 1; }
+    let arg = argv[1];
+    if arg != null {
+        if arg[0] == 70u8 { return 42; }
+    }
+    return 2;
+}
