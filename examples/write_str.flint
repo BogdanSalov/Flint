@@ -1,0 +1,21 @@
+import std::sys;
+
+fn print(text: str) -> isize {
+    unsafe {
+        let descriptor = &text as *const usize;
+        let data = descriptor[0] as ?*const u8;
+        let len = descriptor[1];
+        if data != null {
+            return sys::write(sys::STDOUT, data, len);
+        }
+    }
+    return -14isize;
+}
+
+fn main() -> i32 {
+    let result = print("Привіт, Flint!\n");
+    if sys::is_error(result) { return 1; }
+    // Exactly 21 UTF-8 bytes, not the number of Unicode characters.
+    if result != 21isize { return 2; }
+    return 0;
+}

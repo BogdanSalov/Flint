@@ -1,0 +1,14 @@
+// Separately linked Linux heap interface. All calls require serialization.
+pub module std::alloc {
+    pub extern "flint" unsafe fn alloc_aligned(size: usize, alignment: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn alloc(size: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn alloc_zeroed_aligned(size: usize, alignment: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn alloc_zeroed(size: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn alloc_array(count: usize, element_size: usize, alignment: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn alloc_array_zeroed(count: usize, element_size: usize, alignment: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn free(pointer: ?*mut u8) -> bool;
+    pub extern "flint" unsafe fn requested_size(pointer: ?*const u8) -> usize;
+    pub extern "flint" unsafe fn realloc(pointer: ?*mut u8, new_size: usize) -> ?*mut u8;
+    pub extern "flint" unsafe fn trim() -> usize;
+    pub extern "flint" unsafe fn stats() -> (usize, usize, usize, usize);
+}

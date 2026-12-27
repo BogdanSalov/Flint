@@ -1,6 +1,6 @@
 [package]
 name = "flint"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 description = "Front end for the Flint systems programming language"
 license = "Apache-2.0"

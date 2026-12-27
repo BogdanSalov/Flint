@@ -1,0 +1,355 @@
+// Single-threaded Linux x86-64 heap. All metadata is stored in mapped arenas.
+// Arena header (2 usize): next arena, mapping length.
+// Block header (4 usize): total span, requested bytes (0 = free),
+// payload offset, effective alignment. Blocks walk by span, not user data.
+pub module std::alloc {
+    import std::sys;
+    import std::mem;
+
+    const PAGE_SIZE: usize = 4096;
+    const ARENA_SIZE: usize = 65536;
+    const ARENA_HEADER: usize = 16;
+    const BLOCK_HEADER: usize = 32;
+    const GRANULARITY: usize = 16;
+    const MIN_BLOCK: usize = 48;
+    static mut HEAD: usize = 0;
+
+    // Internal addresses originate only from successful mmap and checked
+    // intra-arena offsets. The outer nullable cast respects Flint's contract.
+    unsafe fn word(address: usize, index: usize) -> usize {
+        let p = address as ?*const usize;
+        if p != null { return p[index]; }
+        return 0usize;
+    }
+    unsafe fn set_word(address: usize, index: usize, value: usize) -> void {
+        let p = address as ?*mut usize;
+        if p != null { p[index] = value; }
+    }
+    unsafe fn init_free(block: usize, span: usize) -> void {
+        set_word(block, 0usize, span);
+        set_word(block, 1usize, 0usize);
+        set_word(block, 2usize, 0usize);
+        set_word(block, 3usize, 0usize);
+    }
+    // Worst-case size including both metadata headers, alignment padding,
+    // block rounding and page rounding. Never perform unchecked overflowing
+    // arithmetic on a requested size or alignment.
+    fn required_mapping(size: usize, alignment: usize) -> (bool, usize) {
+        match mem::checked_add(size, alignment - 1usize) {
+            (ok, padded) => {
+                if !ok { return (false, 0usize); }
+                match mem::checked_add(padded, ARENA_HEADER + BLOCK_HEADER + GRANULARITY - 1usize) {
+                    (valid, need) => {
+                        if !valid { return (false, 0usize); }
+                        if need <= ARENA_SIZE { return (true, ARENA_SIZE); }
+                        return mem::align_up(need, PAGE_SIZE);
+                    }
+                }
+            }
+        }
+    }
+    unsafe fn map_arena(length: usize) -> usize {
+        let raw = sys::mmap(null, length, sys::PROT_READ | sys::PROT_WRITE,
+                            sys::MAP_PRIVATE | sys::MAP_ANONYMOUS, -1, 0i64);
+        if sys::is_error(raw) { return 0usize; }
+        if raw == 0isize {
+            // A zero address cannot provide a Flint non-null pointer.
+            sys::syscall2(11usize, 0usize, length);
+            return 0usize;
+        }
+        let base = raw as usize;
+        set_word(base, 0usize, HEAD);
+        set_word(base, 1usize, length);
+        init_free(base + ARENA_HEADER, length - ARENA_HEADER);
+        HEAD = base;
+        return base;
+    }
+    unsafe fn claim(block: usize, size: usize, alignment: usize) -> ?*mut u8 {
+        let span = word(block, 0usize);
+        if word(block, 1usize) != 0usize { return null; }
+        match mem::align_up(block + BLOCK_HEADER, alignment) {
+            (ok, payload) => {
+                if !ok { return null; }
+                let offset = payload - block;
+                if offset > span || size > span - offset { return null; }
+                match mem::align_up(offset + size, GRANULARITY) {
+                    (valid, used) => {
+                        if !valid || used > span { return null; }
+                        let remainder = span - used;
+                        if remainder >= MIN_BLOCK {
+                            init_free(block + used, remainder);
+                            set_word(block, 0usize, used);
+                        }
+                        set_word(block, 1usize, size);
+                        set_word(block, 2usize, offset);
+                        set_word(block, 3usize, alignment);
+                        return payload as ?*mut u8;
+                    }
+                }
+            }
+        }
+    }
+    unsafe fn search_arena(arena: usize, size: usize, alignment: usize) -> ?*mut u8 {
+        let end = arena + word(arena, 1usize);
+        let mut block = arena + ARENA_HEADER;
+        while block < end {
+            let span = word(block, 0usize);
+            if span < MIN_BLOCK || span > end - block { return null; }
+            if word(block, 1usize) == 0usize {
+                let result = claim(block, size, alignment);
+                if result != null { return result; }
+            }
+            block += span;
+        }
+        return null;
+    }
+    pub unsafe fn alloc_aligned(size: usize, alignment: usize) -> ?*mut u8 {
+        if size == 0usize || !mem::is_power_of_two(alignment) { return null; }
+        let mut align = alignment;
+        if align < GRANULARITY { align = GRANULARITY; }
+        match required_mapping(size, align) {
+            (ok, length) => {
+                if !ok { return null; }
+                let mut arena = HEAD;
+                while arena != 0usize {
+                    let result = search_arena(arena, size, align);
+                    if result != null { return result; }
+                    arena = word(arena, 0usize);
+                }
+                let mapped = map_arena(length);
+                if mapped == 0usize { return null; }
+                return search_arena(mapped, size, align);
+            }
+        }
+    }
+    pub unsafe fn alloc(size: usize) -> ?*mut u8 {
+        return alloc_aligned(size, GRANULARITY);
+    }
+    pub unsafe fn alloc_zeroed_aligned(size: usize, alignment: usize) -> ?*mut u8 {
+        let p = alloc_aligned(size, alignment);
+        if p != null { mem::zero(p, size); }
+        return p;
+    }
+    pub unsafe fn alloc_zeroed(size: usize) -> ?*mut u8 {
+        return alloc_zeroed_aligned(size, GRANULARITY);
+    }
+    pub unsafe fn alloc_array(count: usize, element_size: usize, alignment: usize) -> ?*mut u8 {
+        match mem::array_size(count, element_size, alignment) {
+            (ok, size) => {
+                if !ok { return null; }
+                return alloc_aligned(size, alignment);
+            }
+        }
+    }
+    pub unsafe fn alloc_array_zeroed(count: usize, element_size: usize, alignment: usize) -> ?*mut u8 {
+        match mem::array_size(count, element_size, alignment) {
+            (ok, size) => {
+                if !ok { return null; }
+                return alloc_zeroed_aligned(size, alignment);
+            }
+        }
+    }
+
+    // Locate only an exact live payload address. Do not dereference caller
+    // memory or trust a backlink stored next to an arbitrary pointer.
+    unsafe fn find_block(address: usize) -> (usize, usize) {
+        let mut arena = HEAD;
+        while arena != 0usize {
+            let end = arena + word(arena, 1usize);
+            if address >= arena + ARENA_HEADER && address < end {
+                let mut block = arena + ARENA_HEADER;
+                while block < end {
+                    let span = word(block, 0usize);
+                    if span < MIN_BLOCK || span > end - block { return (0usize, 0usize); }
+                    if word(block, 1usize) != 0usize && block + word(block, 2usize) == address {
+                        return (arena, block);
+                    }
+                    block += span;
+                }
+                return (0usize, 0usize);
+            }
+            arena = word(arena, 0usize);
+        }
+        return (0usize, 0usize);
+    }
+    // Fold all adjacent free spans in one linear pass.
+    unsafe fn coalesce(arena: usize) -> void {
+        let end = arena + word(arena, 1usize);
+        let mut block = arena + ARENA_HEADER;
+        while block < end {
+            let mut span = word(block, 0usize);
+            if span < MIN_BLOCK || span > end - block { return; }
+            if word(block, 1usize) == 0usize {
+                let mut next = block + span;
+                while next < end && word(next, 1usize) == 0usize {
+                    let extra = word(next, 0usize);
+                    if extra < MIN_BLOCK || extra > end - next { return; }
+                    span += extra;
+                    set_word(block, 0usize, span);
+                    next = block + span;
+                }
+            }
+            block += span;
+        }
+    }
+    unsafe fn empty_arena(arena: usize) -> bool {
+        let first = arena + ARENA_HEADER;
+        return word(first, 1usize) == 0usize && word(first, 0usize) == word(arena, 1usize) - ARENA_HEADER;
+    }
+    unsafe fn release_arena(arena: usize) -> bool {
+        let mut previous: usize = 0;
+        let mut current = HEAD;
+        while current != 0usize && current != arena {
+            previous = current;
+            current = word(current, 0usize);
+        }
+        if current == 0usize { return false; }
+        let next = word(arena, 0usize);
+        let length = word(arena, 1usize);
+        let p = arena as ?*mut u8;
+        if p != null {
+            if sys::munmap(p, length) != 0isize { return false; }
+            // Never touch the unmapped arena again.
+            if previous == 0usize { HEAD = next; }
+            else { set_word(previous, 0usize, next); }
+            return true;
+        }
+        return false;
+    }
+    unsafe fn maybe_release(arena: usize) -> void {
+        if !empty_arena(arena) { return; }
+        if word(arena, 1usize) != ARENA_SIZE {
+            release_arena(arena);
+            return;
+        }
+        // Cache at most one fully empty small arena for fast reuse.
+        let mut other = HEAD;
+        while other != 0usize {
+            if other != arena && word(other, 1usize) == ARENA_SIZE && empty_arena(other) {
+                release_arena(arena);
+                return;
+            }
+            other = word(other, 0usize);
+        }
+    }
+    pub unsafe fn free(pointer: ?*mut u8) -> bool {
+        if pointer == null { return true; }
+        match find_block(pointer as usize) {
+            (arena, block) => {
+                if block == 0usize { return false; }
+                let span = word(block, 0usize);
+                init_free(block, span);
+                coalesce(arena);
+                maybe_release(arena);
+                return true;
+            }
+        }
+    }
+    pub unsafe fn requested_size(pointer: ?*const u8) -> usize {
+        if pointer == null { return 0usize; }
+        match find_block(pointer as usize) {
+            (arena, block) => {
+                if block == 0usize { return 0usize; }
+                return word(block, 1usize);
+            }
+        }
+    }
+    pub unsafe fn realloc(pointer: ?*mut u8, new_size: usize) -> ?*mut u8 {
+        if pointer == null { return alloc(new_size); }
+        if new_size == 0usize { free(pointer); return null; }
+        match find_block(pointer as usize) {
+            (arena, block) => {
+                if block == 0usize { return null; }
+                let old_size = word(block, 1usize);
+                let span = word(block, 0usize);
+                let offset = word(block, 2usize);
+                let alignment = word(block, 3usize);
+                if new_size <= span - offset {
+                    // Release a sufficiently large tail on shrink.
+                    match mem::align_up(offset + new_size, GRANULARITY) {
+                        (ok, used) => {
+                            if ok && span - used >= MIN_BLOCK {
+                                init_free(block + used, span - used);
+                                set_word(block, 0usize, used);
+                                coalesce(arena);
+                            }
+                        }
+                    }
+                    set_word(block, 1usize, new_size);
+                    return pointer;
+                }
+                // Grow in place into the immediately following free block.
+                let next = block + span;
+                let end = arena + word(arena, 1usize);
+                if next < end && word(next, 1usize) == 0usize {
+                    let combined = span + word(next, 0usize);
+                    if new_size <= combined - offset {
+                        match mem::align_up(offset + new_size, GRANULARITY) {
+                            (ok, used) => {
+                                if ok && used <= combined {
+                                    let remainder = combined - used;
+                                    if remainder >= MIN_BLOCK {
+                                        init_free(block + used, remainder);
+                                        set_word(block, 0usize, used);
+                                    } else { set_word(block, 0usize, combined); }
+                                    set_word(block, 1usize, new_size);
+                                    return pointer;
+                                }
+                            }
+                        }
+                    }
+                }
+                // Allocate first: failure must leave the old block untouched.
+                let replacement = alloc_aligned(new_size, alignment);
+                if replacement != null {
+                    if pointer != null {
+                        mem::copy_nonoverlapping(replacement, pointer, old_size);
+                        free(pointer);
+                        return replacement;
+                    }
+                }
+                return null;
+            }
+        }
+    }
+    // Release all fully empty arenas, including the cached default arena.
+    // Return the actual unmapped byte count.
+    pub unsafe fn trim() -> usize {
+        let mut released: usize = 0;
+        let mut arena = HEAD;
+        while arena != 0usize {
+            let next = word(arena, 0usize);
+            let length = word(arena, 1usize);
+            if empty_arena(arena) && release_arena(arena) { released += length; }
+            arena = next;
+        }
+        return released;
+    }
+    // (mapped bytes, live requested bytes, live allocations, arena count)
+    pub unsafe fn stats() -> (usize, usize, usize, usize) {
+        let mut mapped: usize = 0;
+        let mut live: usize = 0;
+        let mut allocations: usize = 0;
+        let mut arenas: usize = 0;
+        let mut arena = HEAD;
+        while arena != 0usize {
+            let length = word(arena, 1usize);
+            mapped += length;
+            arenas += 1usize;
+            let end = arena + length;
+            let mut block = arena + ARENA_HEADER;
+            while block < end {
+                let span = word(block, 0usize);
+                if span < MIN_BLOCK || span > end - block { return (mapped, live, allocations, arenas); }
+                let requested = word(block, 1usize);
+                if requested != 0usize {
+                    live += requested;
+                    allocations += 1usize;
+                }
+                block += span;
+            }
+            arena = word(arena, 0usize);
+        }
+        return (mapped, live, allocations, arenas);
+    }
+}

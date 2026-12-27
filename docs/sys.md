@@ -92,3 +92,12 @@ raw word whose interpretation depends on the operation. Socket address
 structures and structured directory parsing belong to a later layer.
 The API currently exposes Linux syscall semantics rather than promising
 portable behavior across OSes; MyOS needs its own backend and sys ABI.
+
+
+## Writing a Flint str
+
+The current x86-64 str representation consists of a data pointer and a
+byte length. Until a string API exists, see
+[examples/write_str.flint](../examples/write_str.flint) for an unsafe
+descriptor adapter. Do not pass the address of the descriptor itself to
+write or use sizeof(str) as the text length. Raw write may be partial.

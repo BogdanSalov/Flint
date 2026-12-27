@@ -78,3 +78,19 @@ pub fn compile_mem()->Result<String>{
     let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("std::mem optimization failed: {es:?}")))?;
     emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("std::mem code generation failed: {es:?}")))
 }
+
+/// Compile the Flint heap against the separately linked sys and mem interfaces.
+pub fn compile_linux_alloc()->Result<String>{
+    use crate::stdlib::{LINUX_ALLOC_SOURCE,LINUX_SYS_API,MEM_API};
+    let source=format!("{LINUX_ALLOC_SOURCE}\n{LINUX_SYS_API}\n{MEM_API}");
+    let r=build_ir(&source);
+    let Some(module)=r.module else{
+        let errors:Vec<_>=r.checked.syntax.lexical_diagnostics.iter().map(ToString::to_string)
+            .chain(r.checked.syntax.diagnostics.iter().map(ToString::to_string))
+            .chain(r.checked.semantic.diagnostics.iter().map(ToString::to_string))
+            .chain(r.diagnostics.iter().map(ToString::to_string)).collect();
+        return Err(BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("bundled std::alloc did not compile:\n{}",errors.join("\n"))));
+    };
+    let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("std::alloc optimization failed: {es:?}")))?;
+    emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("std::alloc code generation failed: {es:?}")))
+}

@@ -70,7 +70,7 @@ echo $?   # 42
 ```
 
 Separate startup objects for custom link pipelines (the runtime command also
-emits [std::sys](sys.md) and [std::mem](mem.md) archives `libflint_sys.a` and `libflint_mem.a`):
+emits [std::sys](sys.md) and [std::mem](mem.md) archives `libflint_sys.a` and `libflint_mem.a`, plus the [std::alloc](alloc.md) archive `libflint_alloc.a`):
 
 ```sh
 cargo run -- runtime /tmp/flint-rt
@@ -87,6 +87,6 @@ offers `ArtifactKind::RawLinuxExecutable`. Explicit `build --hosted`
 remains an optional C interoperability path, separate from Flint startup.
 
 This is the initial low-level substrate, not a full standard library:
-heap allocation, general module loading, thread-local storage, panic/unwind,
+general module loading, thread-local storage, panic/unwind,
 thread runtime, global constructors and exit handlers are not implemented.
 MyOS will require a separate target-specific startup respecting its process ABI.

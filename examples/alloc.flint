@@ -1,0 +1,19 @@
+import std::alloc;
+
+fn main() -> i32 {
+    unsafe {
+        let buffer = alloc::alloc_zeroed(64usize);
+        if buffer != null {
+            buffer[0] = 42u8;
+            let bigger = alloc::realloc(buffer, 128usize);
+            if bigger != null {
+                let result = bigger[0] as i32;
+                alloc::free(bigger);
+                alloc::trim();
+                return result;
+            }
+            alloc::free(buffer);
+        }
+    }
+    return 1;
+}

@@ -98,3 +98,20 @@ jobs:
           test "$status1" = 42
           test "$status2" = 42
           test -z "$(nm -u /tmp/flint-mem-manual)"
+      - name: Compile and run Flint std::alloc and str adapter
+        run: |
+          cargo +stable run --locked -- check examples/alloc.flint
+          cargo +stable run --locked -- build examples/alloc.flint -o /tmp/flint-alloc
+          cargo +stable run --locked -- obj examples/alloc.flint --entry -o /tmp/flint-alloc-main.o
+          ld -m elf_x86_64 -static --fatal-warnings -e _start -o /tmp/flint-alloc-manual /tmp/flint-rt/crt0.o /tmp/flint-rt/runtime.o /tmp/flint-alloc-main.o /tmp/flint-rt/libflint_alloc.a /tmp/flint-rt/libflint_sys.a /tmp/flint-rt/libflint_mem.a
+          set +e
+          /tmp/flint-alloc
+          status1=$?
+          /tmp/flint-alloc-manual
+          status2=$?
+          set -e
+          test "$status1" = 42
+          test "$status2" = 42
+          test -z "$(nm -u /tmp/flint-alloc-manual)"
+          cargo +stable run --locked -- build examples/write_str.flint -o /tmp/flint-write-str
+          test "$(/tmp/flint-write-str)" = "Привіт, Flint!"
