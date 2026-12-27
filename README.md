@@ -3,9 +3,9 @@
 Flint is an experimental systems programming language designed for static,
 strict typing and low-level programming, including inline assembly.
 
-The first compiler component is a handwritten Rust lexer. It has no external
-dependencies. It produces structurally typed tokens, half-open UTF-8 source
-spans and recoverable lexical diagnostics.
+The compiler front end includes a handwritten lexer, recursive-descent parser,
+Pratt expression parser and an owned AST. It has no external dependencies.
+Both lexer and parser retain half-open UTF-8 source spans and recoverable diagnostics.
 
 ## Try it
 
@@ -14,9 +14,11 @@ Requires Rust 1.70 or newer and Cargo.
 ```sh
 cargo test --locked
 cargo run -- lex examples/hello.flint
+cargo run -- parse examples/hello.flint
+cargo run -- ast examples/systems.flint
 ```
 
-Example of the proposed source syntax (currently lexed only):
+Example of the proposed source syntax (currently parsed only):
 
 ```flint
 fn add(a: u64, b: u64) -> u64 {
@@ -36,17 +38,22 @@ fn entry() -> void {
 Library API:
 
 ```rust
-use flint::{lex, TokenKind};
+use flint::{lex, parse, TokenKind};
 
 let source = "let x: u32 = 42u32;";
 let output = lex(source);
 assert!(output.is_ok());
 assert_eq!(output.tokens.last().unwrap().kind, TokenKind::Eof);
+
+let output = parse("fn f(x: u32) -> u32 { return x + 1u32; }");
+assert!(output.is_ok());
+assert_eq!(output.program.items.len(), 1);
 ```
 
 - [Lexical specification](docs/lexer.md)
+- [Parser and AST specification](docs/parser.md)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 
-**Status:** lexer only. A parser, AST, name resolution, strict type checking,
+**Status:** lexer + parser + AST. Name resolution, strict type checking,
 inline assembly validation, IR and machine-code generation are not implemented yet.

@@ -1,15 +1,18 @@
-//! Minimal CLI for inspecting the lexer; not yet a compiler.
-use flint::lex;
+//! CLI for inspecting lexical tokens and the parsed syntax tree.
+use flint::{lex, parse};
 use std::{env, fs, process::ExitCode};
 
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
     let command = args.next();
     let path = args.next();
-    if command.as_deref() != Some(std::ffi::OsStr::new("lex"))
+    let lex_mode = command.as_deref() == Some(std::ffi::OsStr::new("lex"));
+    let parse_mode = command.as_deref() == Some(std::ffi::OsStr::new("parse"))
+        || command.as_deref() == Some(std::ffi::OsStr::new("ast"));
+    if !(lex_mode || parse_mode)
         || path.is_none() || args.next().is_some()
     {
-        eprintln!("Usage: flint lex <source.flint>");
+        eprintln!("Usage: flint <lex|parse|ast> <source.flint>");
         return ExitCode::from(2);
     }
     let path = path.unwrap();
@@ -20,6 +23,17 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if parse_mode {
+        let result = parse(&source);
+        println!("{:#?}", result.program);
+        for error in &result.lexical_diagnostics {
+            eprintln!("{}:{error}", path.to_string_lossy());
+        }
+        for error in &result.diagnostics {
+            eprintln!("{}:{error}", path.to_string_lossy());
+        }
+        return if result.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let result = lex(&source);
     for token in &result.tokens {
         let p = token.span.start;

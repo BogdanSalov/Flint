@@ -16,3 +16,7 @@ jobs:
         run: cargo +stable test --locked --all-targets
       - name: Exercise the command line
         run: cargo +stable run --locked -- lex examples/hello.flint
+      - name: Parse Flint example
+        run: cargo +stable run --locked -- parse examples/hello.flint
+      - name: Parse systems example
+        run: cargo +stable run --locked -- ast examples/systems.flint

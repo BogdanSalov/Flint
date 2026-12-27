@@ -1,4 +1,4 @@
-// Syntax sample for the lexer, not an executable program yet.
+// Syntax sample for the parser, not an executable program yet.
 extern fn port_write(port: u16, value: u8) -> void;
 
 fn add(a: u64, b: u64) -> u64 {

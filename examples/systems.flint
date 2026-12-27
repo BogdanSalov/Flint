@@ -1,0 +1,38 @@
+// Demonstrates the initial parser grammar, not generated machine code.
+module kernel::memory;
+import kernel::memory as memory;
+
+pub const PAGE_SIZE: usize = 4096usize;
+
+pub struct Region {
+    pub base: *mut u8,
+    pub length: usize,
+}
+
+enum Status {
+    Ready,
+    Error(i32),
+    Unknown = 0,
+}
+
+extern "C" fn output(port: u16, value: u8) -> void;
+
+pub unsafe fn clear(region: &mut Region) -> void {
+    let mut i: usize = 0usize;
+    while i < region.length {
+        region.base[i] = 0u8;
+        i += 1usize;
+    }
+    asm {
+        nop
+    }
+    return;
+}
+
+fn handle(status: Status) -> void {
+    match status {
+        Status::Ready => output(0x80u16, 0u8),
+        Status::Error(code) if code < 0 => { return; }
+        _ => {},
+    }
+}

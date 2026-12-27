@@ -1,8 +1,9 @@
 # Flint lexical specification (v0.1)
 
 This is the initial proposed vocabulary, not a finalized grammar. The language
-is intended to have static, strict types and explicit casts. Those rules will
-be enforced by the future parser/type checker, not the lexer.
+is intended to have static, strict types and explicit casts. The parser
+recognizes type syntax; compatibility is enforced by the future type checker, not the lexer.
+See [parser specification](parser.md) for the current grammar.
 
 ## Source model
 
