@@ -186,7 +186,7 @@ pub(super) fn emit_global(out:&mut String,dl:&mut DataLayout<'_>,g:&Global,names
     let v=eval(dl,&g.initializer,0)?;encode(dl,v,&g.ty,&mut img,0,names,strings)?;
     let name=&names[&g.symbol];
     writeln!(out,".section {}",if g.mutable{".data"}else{".rodata"}).unwrap();
-    if g.visibility==crate::ast::Visibility::Public{writeln!(out,".globl {name}").unwrap();}else{writeln!(out,".local {name}").unwrap();}
+    if g.visibility==crate::ast::Visibility::Public&&!name.starts_with(".L"){writeln!(out,".globl {name}").unwrap();}else{writeln!(out,".local {name}").unwrap();}
     writeln!(out,".p2align {}\n.type {name}, @object\n{name}:",layout.align.trailing_zeros()).unwrap();
     img.relocs.sort_by_key(|x|x.0);let mut start=0;
     for (o,s) in img.relocs{if o<start||o+8>img.bytes.len(){return Err(fail("overlapping static relocations"));}

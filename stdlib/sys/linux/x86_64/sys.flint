@@ -1,0 +1,110 @@
+// Linux x86-64 system interface. No libc; return raw kernel results.
+pub module std {
+    pub module sys {
+        pub const STDIN: i32 = 0;
+        pub const STDOUT: i32 = 1;
+        pub const STDERR: i32 = 2;
+        pub const AT_FDCWD: i32 = -100;
+        pub const O_RDONLY: u32 = 0;
+        pub const O_WRONLY: u32 = 1;
+        pub const O_RDWR: u32 = 2;
+        pub const O_CREAT: u32 = 64;
+        pub const O_EXCL: u32 = 128;
+        pub const O_TRUNC: u32 = 512;
+        pub const O_APPEND: u32 = 1024;
+        pub const O_NONBLOCK: u32 = 2048;
+        pub const O_DIRECTORY: u32 = 65536;
+        pub const O_CLOEXEC: u32 = 524288;
+        pub const SEEK_SET: u32 = 0;
+        pub const SEEK_CUR: u32 = 1;
+        pub const SEEK_END: u32 = 2;
+        pub const PROT_NONE: u32 = 0;
+        pub const PROT_READ: u32 = 1;
+        pub const PROT_WRITE: u32 = 2;
+        pub const PROT_EXEC: u32 = 4;
+        pub const MAP_SHARED: u32 = 1;
+        pub const MAP_PRIVATE: u32 = 2;
+        pub const MAP_ANONYMOUS: u32 = 32;
+        pub const AT_REMOVEDIR: u32 = 512;
+        pub const CLOCK_REALTIME: u32 = 0;
+        pub const CLOCK_MONOTONIC: u32 = 1;
+        pub const AF_UNIX: u32 = 1;
+        pub const AF_INET: u32 = 2;
+        pub const AF_INET6: u32 = 10;
+        pub const SOCK_STREAM: u32 = 1;
+        pub const SOCK_DGRAM: u32 = 2;
+        pub const SOCK_NONBLOCK: u32 = 2048;
+        pub const SOCK_CLOEXEC: u32 = 524288;
+        pub const SHUT_RD: u32 = 0;
+        pub const SHUT_WR: u32 = 1;
+        pub const SHUT_RDWR: u32 = 2;
+        pub const EPERM: i32 = 1;
+        pub const ENOENT: i32 = 2;
+        pub const EINTR: i32 = 4;
+        pub const EIO: i32 = 5;
+        pub const EBADF: i32 = 9;
+        pub const EAGAIN: i32 = 11;
+        pub const ENOMEM: i32 = 12;
+        pub const EACCES: i32 = 13;
+        pub const EFAULT: i32 = 14;
+        pub const EEXIST: i32 = 17;
+        pub const EINVAL: i32 = 22;
+        pub const ENOSPC: i32 = 28;
+        pub const EPIPE: i32 = 32;
+        pub const ENOSYS: i32 = 38;
+        pub struct Timespec { pub sec: i64, pub nsec: i64 }
+        extern "sysv64" unsafe fn __flint_sys_invoke(n: usize, a1: usize, a2: usize, a3: usize, a4: usize, a5: usize, a6: usize) -> isize;
+        pub fn is_error(value: isize) -> bool { return value < 0isize && value >= -4095isize; }
+        pub fn errno(value: isize) -> i32 { if is_error(value) { return (-value) as i32; } return 0; }
+        pub unsafe fn syscall0(number: usize) -> isize { return __flint_sys_invoke(number, 0usize, 0usize, 0usize, 0usize, 0usize, 0usize); }
+        pub unsafe fn syscall1(number: usize, a1: usize) -> isize { return __flint_sys_invoke(number, a1, 0usize, 0usize, 0usize, 0usize, 0usize); }
+        pub unsafe fn syscall2(number: usize, a1: usize, a2: usize) -> isize { return __flint_sys_invoke(number, a1, a2, 0usize, 0usize, 0usize, 0usize); }
+        pub unsafe fn syscall3(number: usize, a1: usize, a2: usize, a3: usize) -> isize { return __flint_sys_invoke(number, a1, a2, a3, 0usize, 0usize, 0usize); }
+        pub unsafe fn syscall4(number: usize, a1: usize, a2: usize, a3: usize, a4: usize) -> isize { return __flint_sys_invoke(number, a1, a2, a3, a4, 0usize, 0usize); }
+        pub unsafe fn syscall5(number: usize, a1: usize, a2: usize, a3: usize, a4: usize, a5: usize) -> isize { return __flint_sys_invoke(number, a1, a2, a3, a4, a5, 0usize); }
+        pub unsafe fn syscall6(number: usize, a1: usize, a2: usize, a3: usize, a4: usize, a5: usize, a6: usize) -> isize { return __flint_sys_invoke(number, a1, a2, a3, a4, a5, a6); }
+        pub unsafe fn read(fd: i32, buffer: *mut u8, count: usize) -> isize { return syscall3(0usize, fd as usize, buffer as usize, count); }
+        pub unsafe fn write(fd: i32, buffer: *const u8, count: usize) -> isize { return syscall3(1usize, fd as usize, buffer as usize, count); }
+        pub unsafe fn close(fd: i32) -> isize { return syscall1(3usize, fd as usize); }
+        pub unsafe fn lseek(fd: i32, offset: i64, whence: u32) -> isize { return syscall3(8usize, fd as usize, offset as usize, whence as usize); }
+        pub unsafe fn mmap(hint: ?*mut u8, length: usize, prot: u32, flags: u32, fd: i32, offset: i64) -> isize { return syscall6(9usize, hint as usize, length, prot as usize, flags as usize, fd as usize, offset as usize); }
+        pub unsafe fn mprotect(address: *mut u8, length: usize, prot: u32) -> isize { return syscall3(10usize, address as usize, length, prot as usize); }
+        pub unsafe fn munmap(address: *mut u8, length: usize) -> isize { return syscall2(11usize, address as usize, length); }
+        pub unsafe fn brk(address: ?*mut u8) -> isize { return syscall1(12usize, address as usize); }
+        pub unsafe fn pread(fd: i32, buffer: *mut u8, count: usize, offset: i64) -> isize { return syscall4(17usize, fd as usize, buffer as usize, count, offset as usize); }
+        pub unsafe fn pwrite(fd: i32, buffer: *const u8, count: usize, offset: i64) -> isize { return syscall4(18usize, fd as usize, buffer as usize, count, offset as usize); }
+        pub unsafe fn dup(fd: i32) -> isize { return syscall1(32usize, fd as usize); }
+        pub unsafe fn nanosleep(requested: *const Timespec, remaining: ?*mut Timespec) -> isize { return syscall2(35usize, requested as usize, remaining as usize); }
+        pub unsafe fn socket(domain: u32, kind: u32, protocol: u32) -> isize { return syscall3(41usize, domain as usize, kind as usize, protocol as usize); }
+        pub unsafe fn connect(fd: i32, address: *const u8, length: u32) -> isize { return syscall3(42usize, fd as usize, address as usize, length as usize); }
+        pub unsafe fn sendto(fd: i32, buffer: *const u8, length: usize, flags: u32, address: ?*const u8, address_length: u32) -> isize { return syscall6(44usize, fd as usize, buffer as usize, length, flags as usize, address as usize, address_length as usize); }
+        pub unsafe fn recvfrom(fd: i32, buffer: *mut u8, length: usize, flags: u32, address: ?*mut u8, address_length: ?*mut u32) -> isize { return syscall6(45usize, fd as usize, buffer as usize, length, flags as usize, address as usize, address_length as usize); }
+        pub unsafe fn shutdown(fd: i32, how: u32) -> isize { return syscall2(48usize, fd as usize, how as usize); }
+        pub unsafe fn bind(fd: i32, address: *const u8, length: u32) -> isize { return syscall3(49usize, fd as usize, address as usize, length as usize); }
+        pub unsafe fn listen(fd: i32, backlog: i32) -> isize { return syscall2(50usize, fd as usize, backlog as usize); }
+        pub unsafe fn fsync(fd: i32) -> isize { return syscall1(74usize, fd as usize); }
+        pub unsafe fn fdatasync(fd: i32) -> isize { return syscall1(75usize, fd as usize); }
+        pub unsafe fn ftruncate(fd: i32, length: i64) -> isize { return syscall2(77usize, fd as usize, length as usize); }
+        pub unsafe fn getcwd(buffer: *mut u8, length: usize) -> isize { return syscall2(79usize, buffer as usize, length); }
+        pub unsafe fn futex(address: *mut u32, op: u32, value: u32, arg4: usize, address2: ?*mut u32, value3: u32) -> isize { return syscall6(202usize, address as usize, op as usize, value as usize, arg4, address2 as usize, value3 as usize); }
+        pub unsafe fn getdents64(fd: i32, buffer: *mut u8, length: usize) -> isize { return syscall3(217usize, fd as usize, buffer as usize, length); }
+        pub unsafe fn clock_gettime(clock: u32, output: *mut Timespec) -> isize { return syscall2(228usize, clock as usize, output as usize); }
+        pub unsafe fn openat(dirfd: i32, path: *const u8, flags: u32, mode: u32) -> isize { return syscall4(257usize, dirfd as usize, path as usize, flags as usize, mode as usize); }
+        pub unsafe fn mkdirat(dirfd: i32, path: *const u8, mode: u32) -> isize { return syscall3(258usize, dirfd as usize, path as usize, mode as usize); }
+        pub unsafe fn unlinkat(dirfd: i32, path: *const u8, flags: u32) -> isize { return syscall3(263usize, dirfd as usize, path as usize, flags as usize); }
+        pub unsafe fn renameat(old_dir: i32, old_path: *const u8, new_dir: i32, new_path: *const u8) -> isize { return syscall4(264usize, old_dir as usize, old_path as usize, new_dir as usize, new_path as usize); }
+        pub unsafe fn readlinkat(dirfd: i32, path: *const u8, buffer: *mut u8, length: usize) -> isize { return syscall4(267usize, dirfd as usize, path as usize, buffer as usize, length); }
+        pub unsafe fn accept4(fd: i32, address: ?*mut u8, address_length: ?*mut u32, flags: u32) -> isize { return syscall4(288usize, fd as usize, address as usize, address_length as usize, flags as usize); }
+        pub unsafe fn dup3(old_fd: i32, new_fd: i32, flags: u32) -> isize { return syscall3(292usize, old_fd as usize, new_fd as usize, flags as usize); }
+        pub unsafe fn pipe2(fds: *mut i32, flags: u32) -> isize { return syscall2(293usize, fds as usize, flags as usize); }
+        pub unsafe fn getrandom(buffer: *mut u8, length: usize, flags: u32) -> isize { return syscall3(318usize, buffer as usize, length, flags as usize); }
+        pub fn getpid() -> isize { unsafe { return syscall0(39usize); } }
+        pub fn getuid() -> isize { unsafe { return syscall0(102usize); } }
+        pub fn getgid() -> isize { unsafe { return syscall0(104usize); } }
+        pub fn geteuid() -> isize { unsafe { return syscall0(107usize); } }
+        pub fn getegid() -> isize { unsafe { return syscall0(108usize); } }
+        pub fn gettid() -> isize { unsafe { return syscall0(186usize); } }
+        pub fn sched_yield() -> isize { unsafe { return syscall0(24usize); } }
+        pub fn exit_group(status: i32) -> void { unsafe { syscall1(231usize, status as usize); asm { ud2 } } }
+    }
+}

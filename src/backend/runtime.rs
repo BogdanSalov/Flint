@@ -45,4 +45,22 @@ pub(crate) fn api_signature(symbol:&str)->Option<(Vec<T>,T)>{
         _=>return None,
     })
 }
-pub(crate) fn reserved(symbol:&str)->bool{symbol=="_start"||symbol.starts_with("__flint_rt_")}
+pub(crate) fn reserved(symbol:&str)->bool{symbol=="_start"||symbol.starts_with("__flint_rt_")||symbol.starts_with("__flint_sys_")}
+
+/// Compile the separately linkable std::sys implementation and its one
+/// machine-specific register-shuffling gateway. No C code participates.
+pub fn compile_linux_sys()->Result<String>{
+    use crate::stdlib::{LINUX_SYS_SOURCE,LINUX_SYSCALL_ASM};
+    let r=build_ir(LINUX_SYS_SOURCE);
+    let Some(module)=r.module else{
+        let errors:Vec<_>=r.checked.syntax.lexical_diagnostics.iter().map(ToString::to_string)
+            .chain(r.checked.syntax.diagnostics.iter().map(ToString::to_string))
+            .chain(r.checked.semantic.diagnostics.iter().map(ToString::to_string))
+            .chain(r.diagnostics.iter().map(ToString::to_string)).collect();
+        return Err(BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("bundled std::sys did not compile:\n{}",errors.join("\n"))));
+    };
+    let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("std::sys optimization failed: {es:?}")))?;
+    let mut code=emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("std::sys code generation failed: {es:?}")))?;
+    code.push_str(LINUX_SYSCALL_ASM);
+    Ok(code)
+}

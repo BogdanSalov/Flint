@@ -74,3 +74,12 @@ jobs:
           status=$?
           set -e
           test "$status" = 42
+      - name: Compile and run Flint std::sys
+        run: |
+          cargo +stable run --locked -- check examples/sys.flint
+          cargo +stable run --locked -- build examples/sys.flint -o /tmp/flint-sys
+          test "$(/tmp/flint-sys)" = Flint
+          cargo +stable run --locked -- obj examples/sys.flint --entry -o /tmp/flint-sys-main.o
+          ld -m elf_x86_64 -static --fatal-warnings -e _start -o /tmp/flint-sys-manual /tmp/flint-rt/crt0.o /tmp/flint-rt/runtime.o /tmp/flint-sys-main.o /tmp/flint-rt/libflint_sys.a
+          test "$(/tmp/flint-sys-manual)" = Flint
+          test -z "$(nm -u /tmp/flint-sys-manual)"

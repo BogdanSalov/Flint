@@ -26,7 +26,7 @@ i32/u32/void. No libc or C runtime is required. Explicit `build --hosted`
 uses the C linker driver and requires `fn main() -> i32`.
 `obj` emits ELF64 ET_REL with relocations and no entry code by default.
 `asm/obj --entry` adds the main adapter; `flint runtime <directory>` builds
-separate crt0.o and runtime.o. Plain objects remain appropriate for custom OS
+separate crt0.o, runtime.o and libflint_sys.a. Plain objects remain appropriate for custom OS
 integration, including MyOS. Linux startup is not a MyOS runtime.
 
 ## Target layout and ABI
@@ -48,7 +48,7 @@ integration, including MyOS. Linux startup is not a MyOS runtime.
   registers or hidden result pointer for memory-class returns. Stack alignment
   is 16 bytes at calls. Naturally aligned aggregates up to 16 bytes are
   classified recursively; bigger ones pass through memory.
-- Extern supports default, "C", "sysv64". Public top-level ASCII identifiers link
+- Extern supports default, "C", "sysv64", and "flint" (qualified Flint native symbol naming). Public top-level ASCII identifiers link
   under their names; other public symbols use deterministic qualified-name
   mangling, private functions/globals use local labels. Tuple enum constructor
   function values have private native shims. C variadic calls set the SSE count

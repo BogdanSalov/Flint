@@ -3,7 +3,7 @@
 Target: static Linux x86-64 ELF, SysV AMD64. The compiler is written in Rust,
 but the runtime embedded in the resulting executable has no Rust runtime,
 C runtime, libc, dynamic loader or C compiler dependency. GNU binutils
-(`as` and `ld`) currently perform object assembly and ELF linking.
+(`as`, `ld` and `ar`) currently perform object assembly and ELF linking.
 
 ## Startup sequence
 
@@ -69,7 +69,8 @@ cargo run -- build examples/startup.flint -o startup
 echo $?   # 42
 ```
 
-Separate startup objects for custom link pipelines:
+Separate startup objects for custom link pipelines (the runtime command also
+emits the [std::sys](sys.md) archive `libflint_sys.a`):
 
 ```sh
 cargo run -- runtime /tmp/flint-rt
@@ -86,6 +87,6 @@ offers `ArtifactKind::RawLinuxExecutable`. Explicit `build --hosted`
 remains an optional C interoperability path, separate from Flint startup.
 
 This is the initial low-level substrate, not a full standard library:
-heap allocation, module loading, thread-local storage, panic/unwind,
+heap allocation, general module loading, thread-local storage, panic/unwind,
 thread runtime, global constructors and exit handlers are not implemented.
 MyOS will require a separate target-specific startup respecting its process ABI.

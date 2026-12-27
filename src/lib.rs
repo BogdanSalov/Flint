@@ -23,3 +23,5 @@ pub use ir::{build_ir, build_ir_with_options, IrModule, IrOutput, IrDiagnostic, 
 pub use ir::{optimize, OptimizationOptions, OptimizationLevel, OptimizationOutput, OptimizationStats, IrMetrics};
 
 pub mod backend;
+
+pub mod stdlib;

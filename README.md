@@ -28,6 +28,8 @@ cargo run -- build examples/native.flint -o native
 cargo run -- runtime /tmp/flint-rt
 cargo run -- build examples/startup.flint -o startup
 ./startup Flint # exit status 42
+cargo run -- build examples/sys.flint -o sys-demo
+./sys-demo # Flint
 ```
 
 Example of Flint source syntax:
@@ -70,7 +72,8 @@ assert_eq!(output.program.items.len(), 1);
 - [IR optimizer specification](docs/optimizer.md)
 - [x86-64 backend specification](docs/backend-x86_64.md)
 - [Minimal standard-library startup](docs/runtime.md) (no libc or C runtime)
+- [Standard library: std::sys](docs/sys.md) (Linux x86-64 direct syscalls)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 
-**Status:** lexer + parser + AST + semantic analyzer (symbol resolution, strict type checking, pointer nullability and initial flow validation) + verified control-flow IR + target-independent IR optimization + x86-64 assembly and ELF build pipeline. Lifetime/borrow checking, additional target ABIs, advanced register allocation, target-specific optimizations a full standard library and MyOS runtime integration remain future work.
+**Status:** lexer + parser + AST + semantic analyzer (symbol resolution, strict type checking, pointer nullability and initial flow validation) + verified control-flow IR + target-independent IR optimization + x86-64 assembly and ELF build pipeline. Lifetime/borrow checking, additional target ABIs, advanced register allocation, target-specific optimizations, a full standard library and MyOS runtime integration remain future work.

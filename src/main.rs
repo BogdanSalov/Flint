@@ -73,6 +73,7 @@ fn main() -> ExitCode {
             eprintln!("{}:{error}", path.to_string_lossy());
         }
         if typed_mode {
+            let typed_source=flint::stdlib::expand_linux_std(&source);
             println!("Symbols:");
             for symbol in &result.semantic.symbols {
                 println!("#{} {:?} {}: {}", symbol.id.0, symbol.kind, symbol.qualified_name,
@@ -83,7 +84,7 @@ fn main() -> ExitCode {
             expressions.sort_by_key(|(span,_)| (span.start.byte, span.end.byte));
             for (span,info) in expressions {
                 println!("{}:{} {:?}: {} {:?}", span.start.line, span.start.column,
-                    span.text(&source).unwrap_or(""), info.ty, info.symbol);
+                    span.text(&typed_source).unwrap_or(""), info.ty, info.symbol);
             }
         }
         if result.is_ok() {

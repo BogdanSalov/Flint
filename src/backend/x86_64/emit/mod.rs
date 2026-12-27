@@ -20,6 +20,10 @@ fn native_identifier(s:&str)->bool{!s.is_empty()&&s.bytes().enumerate().all(|(i,
 fn hex(s:&str)->String{s.as_bytes().iter().map(|b|format!("{b:02x}")).collect()}
 fn function_symbol(f:&Function)->Result<String>{
     if let Some(abi)=&f.foreign_abi{
+        if abi.as_deref()==Some("flint"){
+            if f.signature.variadic{return Err(unsupported("Flint ABI does not support variadic declarations").at(f.span));}
+            return Ok(if native_identifier(&f.name){f.name.clone()}else{format!("__flint_fn_{}",hex(&f.name))});
+        }
         if !matches!(abi.as_deref(),None|Some("C"|"sysv64")){return Err(unsupported(format!("unsupported foreign ABI {abi:?}")).at(f.span));}
         let name=f.name.rsplit("::").next().unwrap_or(&f.name);
         if !native_identifier(name){return Err(unsupported("external symbol must be an ASCII C identifier").at(f.span));}
@@ -30,6 +34,7 @@ fn function_symbol(f:&Function)->Result<String>{
         else{format!(".Lflint_fn_{}",f.symbol.0)})
 }
 fn global_symbol(g:&Global)->String{
+    if g.name.starts_with("std::sys::")&&g.storage==crate::ast::Storage::Const{return format!(".Lflint_global_{}",g.symbol.0);}
     if g.visibility==Visibility::Public{if native_identifier(&g.name){g.name.clone()}else{format!("__flint_global_{}",hex(&g.name))}}
     else{format!(".Lflint_global_{}",g.symbol.0)}
 }

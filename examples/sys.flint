@@ -1,0 +1,12 @@
+import std::sys;
+
+fn main() -> i32 {
+    let msg: [u8; 6] = [70u8, 108u8, 105u8, 110u8, 116u8, 10u8];
+    unsafe {
+        let written = sys::write(sys::STDOUT, &msg[0] as *const u8, 6usize);
+        if sys::is_error(written) { return 1; }
+        if written != 6isize { return 2; }
+    }
+    if sys::getpid() <= 0isize { return 3; }
+    return 0;
+}
