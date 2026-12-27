@@ -26,7 +26,7 @@ i32/u32/void. No libc or C runtime is required. Explicit `build --hosted`
 uses the C linker driver and requires `fn main() -> i32`.
 `obj` emits ELF64 ET_REL with relocations and no entry code by default.
 `asm/obj --entry` adds the main adapter; `flint runtime <directory>` builds
-separate crt0.o, runtime.o and libflint_sys.a. Plain objects remain appropriate for custom OS
+separate crt0.o, runtime.o, libflint_sys.a and libflint_mem.a. Plain objects remain appropriate for custom OS
 integration, including MyOS. Linux startup is not a MyOS runtime.
 
 ## Target layout and ABI

@@ -1,0 +1,14 @@
+import std::mem;
+
+fn main() -> i32 {
+    let source: [u8; 4] = [70, 108, 105, 110];
+    let mut target: [u8; 4] = [0, 0, 0, 0];
+    unsafe {
+        mem::copy_nonoverlapping(&mut target[0] as *mut u8, &source[0] as *const u8, 4usize);
+        if !mem::equal(&target[0] as *const u8, &source[0] as *const u8, 4usize) {
+            return 1;
+        }
+        mem::fill(&mut target[0] as *mut u8, 42u8, 4usize);
+    }
+    return target[0] as i32;
+}

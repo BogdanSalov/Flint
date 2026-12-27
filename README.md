@@ -30,6 +30,8 @@ cargo run -- build examples/startup.flint -o startup
 ./startup Flint # exit status 42
 cargo run -- build examples/sys.flint -o sys-demo
 ./sys-demo # Flint
+cargo run -- build examples/mem.flint -o mem-demo
+./mem-demo # exit status 42
 ```
 
 Example of Flint source syntax:
@@ -73,6 +75,7 @@ assert_eq!(output.program.items.len(), 1);
 - [x86-64 backend specification](docs/backend-x86_64.md)
 - [Minimal standard-library startup](docs/runtime.md) (no libc or C runtime)
 - [Standard library: std::sys](docs/sys.md) (Linux x86-64 direct syscalls)
+- [Standard library: std::mem](docs/mem.md) (OS-independent memory primitives)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 

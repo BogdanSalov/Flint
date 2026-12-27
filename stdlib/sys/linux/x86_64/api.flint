@@ -1,6 +1,5 @@
 // Public interface for the separately compiled Flint sys library.
-pub module std {
-    pub module sys {
+pub module std::sys {
         pub const STDIN: i32 = 0;
         pub const STDOUT: i32 = 1;
         pub const STDERR: i32 = 2;
@@ -105,5 +104,4 @@ pub module std {
         pub extern "flint" fn gettid() -> isize;
         pub extern "flint" fn sched_yield() -> isize;
         pub extern "flint" fn exit_group(status: i32) -> void;
-    }
 }

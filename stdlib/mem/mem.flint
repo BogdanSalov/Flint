@@ -1,0 +1,213 @@
+// Target-independent byte/word memory primitives. No OS calls or allocation.
+pub module std {
+    pub module mem {
+        // Arithmetic helpers return (success, value); failure always gives 0.
+        pub fn is_power_of_two(value: usize) -> bool {
+            return value != 0usize && (value & (value - 1usize)) == 0usize;
+        }
+        pub fn checked_add(a: usize, b: usize) -> (bool, usize) {
+            if a > (~0usize) - b { return (false, 0usize); }
+            return (true, a + b);
+        }
+        pub fn checked_mul(a: usize, b: usize) -> (bool, usize) {
+            if b != 0usize && a > (~0usize) / b { return (false, 0usize); }
+            return (true, a * b);
+        }
+        pub fn is_aligned(value: usize, alignment: usize) -> bool {
+            if !is_power_of_two(alignment) { return false; }
+            return (value & (alignment - 1usize)) == 0usize;
+        }
+        pub fn align_down(value: usize, alignment: usize) -> (bool, usize) {
+            if !is_power_of_two(alignment) { return (false, 0usize); }
+            return (true, value & ~(alignment - 1usize));
+        }
+        pub fn align_up(value: usize, alignment: usize) -> (bool, usize) {
+            if !is_power_of_two(alignment) { return (false, 0usize); }
+            let mask = alignment - 1usize;
+            if value > (~0usize) - mask { return (false, 0usize); }
+            return (true, (value + mask) & ~mask);
+        }
+        // Bytes occupied by count elements with a padded, aligned stride.
+        pub fn array_size(count: usize, element_size: usize, alignment: usize) -> (bool, usize) {
+            match align_up(element_size, alignment) {
+                (ok, stride) => {
+                    if !ok { return (false, 0usize); }
+                    return checked_mul(count, stride);
+                }
+            }
+        }
+        // Non-wrapping address ranges; subtraction avoids endpoint overflow.
+        pub fn ranges_overlap(a: usize, a_len: usize, b: usize, b_len: usize) -> bool {
+            if a_len == 0usize || b_len == 0usize { return false; }
+            if a <= b { return b - a < a_len; }
+            return a - b < b_len;
+        }
+
+        // The word path is used only if both pointers have natural u64 alignment.
+        // It copies complete words, never accessing bytes beyond count.
+        unsafe fn copy_forward(dst: *mut u8, src: *const u8, count: usize) -> void {
+            let mut i: usize = 0;
+            if is_aligned(dst as usize, alignof(u64)) && is_aligned(src as usize, alignof(u64)) {
+                let dw = dst as *mut u64;
+                let sw = src as *const u64;
+                let words = count / 8usize;
+                let mut w: usize = 0;
+                while w < words {
+                    dw[w] = sw[w];
+                    w += 1usize;
+                }
+                i = words * 8usize;
+            }
+            while i < count {
+                dst[i] = src[i];
+                i += 1usize;
+            }
+        }
+        // Caller must supply disjoint readable/writable ranges.
+        pub unsafe fn copy_nonoverlapping(dst: *mut u8, src: *const u8, count: usize) -> void {
+            copy_forward(dst, src, count);
+        }
+        // Like memmove: both overlapping directions and equal pointers work.
+        pub unsafe fn move_bytes(dst: *mut u8, src: *const u8, count: usize) -> void {
+            let d = dst as usize;
+            let s = src as usize;
+            if count == 0usize || d == s { return; }
+            if d > s && d - s < count {
+                let mut i = count;
+                while i > 0usize {
+                    i -= 1usize;
+                    dst[i] = src[i];
+                }
+            } else {
+                copy_forward(dst, src, count);
+            }
+        }
+        pub unsafe fn fill(dst: *mut u8, value: u8, count: usize) -> void {
+            let mut i: usize = 0;
+            if is_aligned(dst as usize, alignof(u64)) {
+                let dw = dst as *mut u64;
+                let word = (value as u64) * 0x0101010101010101u64;
+                let words = count / 8usize;
+                let mut w: usize = 0;
+                while w < words {
+                    dw[w] = word;
+                    w += 1usize;
+                }
+                i = words * 8usize;
+            }
+            while i < count {
+                dst[i] = value;
+                i += 1usize;
+            }
+        }
+        pub unsafe fn zero(dst: *mut u8, count: usize) -> void {
+            fill(dst, 0u8, count);
+        }
+        // Every byte is a volatile store. Does not wipe registers or copies.
+        pub unsafe fn zero_volatile(dst: *mut u8, count: usize) -> void {
+            let mut i: usize = 0;
+            while i < count {
+                volatile dst[i] = 0u8;
+                i += 1usize;
+            }
+        }
+        // Return -1, 0 or 1 in unsigned-byte lexicographic order.
+        pub unsafe fn compare(a: *const u8, b: *const u8, count: usize) -> i32 {
+            let mut i: usize = 0;
+            while i < count {
+                if a[i] < b[i] { return -1; }
+                if a[i] > b[i] { return 1; }
+                i += 1usize;
+            }
+            return 0;
+        }
+        // Early-exit comparison, not a constant-time cryptographic primitive.
+        pub unsafe fn equal(a: *const u8, b: *const u8, count: usize) -> bool {
+            return compare(a, b, count) == 0;
+        }
+        // Nullable by design: null means no matching byte in the range.
+        pub unsafe fn find_byte(src: *const u8, value: u8, count: usize) -> ?*const u8 {
+            let mut i: usize = 0;
+            while i < count {
+                if src[i] == value { return &src[i] as *const u8; }
+                i += 1usize;
+            }
+            return null;
+        }
+        pub unsafe fn count_byte(src: *const u8, value: u8, count: usize) -> usize {
+            let mut i: usize = 0;
+            let mut total: usize = 0;
+            while i < count {
+                if src[i] == value { total += 1usize; }
+                i += 1usize;
+            }
+            return total;
+        }
+        pub unsafe fn swap_nonoverlapping(a: *mut u8, b: *mut u8, count: usize) -> void {
+            let mut i: usize = 0;
+            while i < count {
+                let saved = a[i];
+                a[i] = b[i];
+                b[i] = saved;
+                i += 1usize;
+            }
+        }
+
+        // Bytewise access permits unaligned storage and explicit endianness.
+        // Private callers pass widths 2, 4 or 8 only.
+        unsafe fn read_le(src: *const u8, width: usize) -> u64 {
+            let mut result: u64 = 0;
+            let mut i: usize = 0;
+            while i < width {
+                result |= (src[i] as u64) << ((i as u64) * 8u64);
+                i += 1usize;
+            }
+            return result;
+        }
+        unsafe fn read_be(src: *const u8, width: usize) -> u64 {
+            let mut result: u64 = 0;
+            let mut i: usize = 0;
+            while i < width {
+                result = (result << 8u64) | (src[i] as u64);
+                i += 1usize;
+            }
+            return result;
+        }
+        unsafe fn write_le(dst: *mut u8, value: u64, width: usize) -> void {
+            let mut i: usize = 0;
+            while i < width {
+                dst[i] = (value >> ((i as u64) * 8u64)) as u8;
+                i += 1usize;
+            }
+        }
+        unsafe fn write_be(dst: *mut u8, value: u64, width: usize) -> void {
+            let mut i: usize = 0;
+            while i < width {
+                dst[i] = (value >> (((width - 1usize - i) as u64) * 8u64)) as u8;
+                i += 1usize;
+            }
+        }
+        pub unsafe fn read_u16_le(src: *const u8) -> u16 { return read_le(src, 2usize) as u16; }
+        pub unsafe fn write_u16_le(dst: *mut u8, value: u16) -> void { write_le(dst, value as u64, 2usize); }
+        pub unsafe fn read_u16_be(src: *const u8) -> u16 { return read_be(src, 2usize) as u16; }
+        pub unsafe fn write_u16_be(dst: *mut u8, value: u16) -> void { write_be(dst, value as u64, 2usize); }
+        pub unsafe fn read_u32_le(src: *const u8) -> u32 { return read_le(src, 4usize) as u32; }
+        pub unsafe fn write_u32_le(dst: *mut u8, value: u32) -> void { write_le(dst, value as u64, 4usize); }
+        pub unsafe fn read_u32_be(src: *const u8) -> u32 { return read_be(src, 4usize) as u32; }
+        pub unsafe fn write_u32_be(dst: *mut u8, value: u32) -> void { write_be(dst, value as u64, 4usize); }
+        pub unsafe fn read_u64_le(src: *const u8) -> u64 { return read_le(src, 8usize) as u64; }
+        pub unsafe fn write_u64_le(dst: *mut u8, value: u64) -> void { write_le(dst, value as u64, 8usize); }
+        pub unsafe fn read_u64_be(src: *const u8) -> u64 { return read_be(src, 8usize) as u64; }
+        pub unsafe fn write_u64_be(dst: *mut u8, value: u64) -> void { write_be(dst, value as u64, 8usize); }
+
+        // Volatile accesses are naturally aligned, plain non-atomic operations.
+        pub unsafe fn read_volatile_u8(address: *const u8) -> u8 { return volatile *address; }
+        pub unsafe fn write_volatile_u8(address: *mut u8, value: u8) -> void { volatile *address = value; }
+        pub unsafe fn read_volatile_u16(address: *const u16) -> u16 { return volatile *address; }
+        pub unsafe fn write_volatile_u16(address: *mut u16, value: u16) -> void { volatile *address = value; }
+        pub unsafe fn read_volatile_u32(address: *const u32) -> u32 { return volatile *address; }
+        pub unsafe fn write_volatile_u32(address: *mut u32, value: u32) -> void { volatile *address = value; }
+        pub unsafe fn read_volatile_u64(address: *const u64) -> u64 { return volatile *address; }
+        pub unsafe fn write_volatile_u64(address: *mut u64, value: u64) -> void { volatile *address = value; }
+    }
+}

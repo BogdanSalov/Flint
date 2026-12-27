@@ -64,3 +64,17 @@ pub fn compile_linux_sys()->Result<String>{
     code.push_str(LINUX_SYSCALL_ASM);
     Ok(code)
 }
+
+/// Compile OS-independent memory primitives through the ordinary Flint pipeline.
+pub fn compile_mem()->Result<String>{
+    let r=build_ir(crate::stdlib::MEM_SOURCE);
+    let Some(module)=r.module else{
+        let errors:Vec<_>=r.checked.syntax.lexical_diagnostics.iter().map(ToString::to_string)
+            .chain(r.checked.syntax.diagnostics.iter().map(ToString::to_string))
+            .chain(r.checked.semantic.diagnostics.iter().map(ToString::to_string))
+            .chain(r.diagnostics.iter().map(ToString::to_string)).collect();
+        return Err(BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("bundled std::mem did not compile:\n{}",errors.join("\n"))));
+    };
+    let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("std::mem optimization failed: {es:?}")))?;
+    emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("std::mem code generation failed: {es:?}")))
+}

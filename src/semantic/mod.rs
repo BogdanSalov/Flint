@@ -29,7 +29,7 @@ impl CheckOutput{
 }
 pub fn check(source:&str)->CheckOutput{check_with_options(source,SemanticOptions::default())}
 pub fn check_with_options(source:&str,options:SemanticOptions)->CheckOutput{
-    let expanded=if options.pointer_bits==64 {crate::stdlib::expand_linux_std(source)} else {std::borrow::Cow::Borrowed(source)};
+    let expanded=crate::stdlib::expand_std(source,options.pointer_bits==64);
     let syntax=parse(&expanded);
     let semantic=if syntax.is_ok(){analyze_with_options(&syntax.program,options)}else{SemanticOutput::default()};
     let diagnostics=nullability::extract(&semantic);

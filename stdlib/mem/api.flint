@@ -1,0 +1,41 @@
+// Public interface of the independently compiled Flint memory primitives.
+pub module std::mem {
+    pub extern "flint" fn is_power_of_two(value: usize) -> bool;
+    pub extern "flint" fn checked_add(a: usize, b: usize) -> (bool, usize);
+    pub extern "flint" fn checked_mul(a: usize, b: usize) -> (bool, usize);
+    pub extern "flint" fn is_aligned(value: usize, alignment: usize) -> bool;
+    pub extern "flint" fn align_down(value: usize, alignment: usize) -> (bool, usize);
+    pub extern "flint" fn align_up(value: usize, alignment: usize) -> (bool, usize);
+    pub extern "flint" fn array_size(count: usize, element_size: usize, alignment: usize) -> (bool, usize);
+    pub extern "flint" fn ranges_overlap(a: usize, a_len: usize, b: usize, b_len: usize) -> bool;
+    pub extern "flint" unsafe fn copy_nonoverlapping(dst: *mut u8, src: *const u8, count: usize) -> void;
+    pub extern "flint" unsafe fn move_bytes(dst: *mut u8, src: *const u8, count: usize) -> void;
+    pub extern "flint" unsafe fn fill(dst: *mut u8, value: u8, count: usize) -> void;
+    pub extern "flint" unsafe fn zero(dst: *mut u8, count: usize) -> void;
+    pub extern "flint" unsafe fn zero_volatile(dst: *mut u8, count: usize) -> void;
+    pub extern "flint" unsafe fn compare(a: *const u8, b: *const u8, count: usize) -> i32;
+    pub extern "flint" unsafe fn equal(a: *const u8, b: *const u8, count: usize) -> bool;
+    pub extern "flint" unsafe fn find_byte(src: *const u8, value: u8, count: usize) -> ?*const u8;
+    pub extern "flint" unsafe fn count_byte(src: *const u8, value: u8, count: usize) -> usize;
+    pub extern "flint" unsafe fn swap_nonoverlapping(a: *mut u8, b: *mut u8, count: usize) -> void;
+    pub extern "flint" unsafe fn read_u16_le(src: *const u8) -> u16;
+    pub extern "flint" unsafe fn write_u16_le(dst: *mut u8, value: u16) -> void;
+    pub extern "flint" unsafe fn read_u16_be(src: *const u8) -> u16;
+    pub extern "flint" unsafe fn write_u16_be(dst: *mut u8, value: u16) -> void;
+    pub extern "flint" unsafe fn read_u32_le(src: *const u8) -> u32;
+    pub extern "flint" unsafe fn write_u32_le(dst: *mut u8, value: u32) -> void;
+    pub extern "flint" unsafe fn read_u32_be(src: *const u8) -> u32;
+    pub extern "flint" unsafe fn write_u32_be(dst: *mut u8, value: u32) -> void;
+    pub extern "flint" unsafe fn read_u64_le(src: *const u8) -> u64;
+    pub extern "flint" unsafe fn write_u64_le(dst: *mut u8, value: u64) -> void;
+    pub extern "flint" unsafe fn read_u64_be(src: *const u8) -> u64;
+    pub extern "flint" unsafe fn write_u64_be(dst: *mut u8, value: u64) -> void;
+    pub extern "flint" unsafe fn read_volatile_u8(address: *const u8) -> u8;
+    pub extern "flint" unsafe fn write_volatile_u8(address: *mut u8, value: u8) -> void;
+    pub extern "flint" unsafe fn read_volatile_u16(address: *const u16) -> u16;
+    pub extern "flint" unsafe fn write_volatile_u16(address: *mut u16, value: u16) -> void;
+    pub extern "flint" unsafe fn read_volatile_u32(address: *const u32) -> u32;
+    pub extern "flint" unsafe fn write_volatile_u32(address: *mut u32, value: u32) -> void;
+    pub extern "flint" unsafe fn read_volatile_u64(address: *const u64) -> u64;
+    pub extern "flint" unsafe fn write_volatile_u64(address: *mut u64, value: u64) -> void;
+}
