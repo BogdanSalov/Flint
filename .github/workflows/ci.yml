@@ -22,3 +22,7 @@ jobs:
         run: cargo +stable run --locked -- ast examples/systems.flint
       - name: Run pointer nullability checks
         run: cargo +stable run --locked -- check examples/nullability.flint
+      - name: Run semantic checks on systems example
+        run: cargo +stable run --locked -- check examples/systems.flint
+      - name: Inspect typed expressions
+        run: cargo +stable run --locked -- types examples/hello.flint

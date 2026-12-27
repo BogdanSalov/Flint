@@ -12,7 +12,7 @@ pub struct Region {
 enum Status {
     Ready,
     Error(i32),
-    Unknown = 0,
+    Unknown = 2,
 }
 
 extern "C" fn output(port: u16, value: u8) -> void;

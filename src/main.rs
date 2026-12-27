@@ -9,11 +9,12 @@ fn main() -> ExitCode {
     let lex_mode = command.as_deref() == Some(std::ffi::OsStr::new("lex"));
     let parse_mode = command.as_deref() == Some(std::ffi::OsStr::new("parse"))
         || command.as_deref() == Some(std::ffi::OsStr::new("ast"));
-    let check_mode = command.as_deref() == Some(std::ffi::OsStr::new("check"));
+    let typed_mode = command.as_deref() == Some(std::ffi::OsStr::new("types"));
+    let check_mode = typed_mode || command.as_deref() == Some(std::ffi::OsStr::new("check"));
     if !(lex_mode || parse_mode || check_mode)
         || path.is_none() || args.next().is_some()
     {
-        eprintln!("Usage: flint <lex|parse|ast|check> <source.flint>");
+        eprintln!("Usage: flint <lex|parse|ast|check|types> <source.flint>");
         return ExitCode::from(2);
     }
     let path = path.unwrap();
@@ -32,11 +33,25 @@ fn main() -> ExitCode {
         for error in &result.syntax.diagnostics {
             eprintln!("{}:{error}", path.to_string_lossy());
         }
-        for error in &result.diagnostics {
+        for error in &result.semantic.diagnostics {
             eprintln!("{}:{error}", path.to_string_lossy());
         }
+        if typed_mode {
+            println!("Symbols:");
+            for symbol in &result.semantic.symbols {
+                println!("#{} {:?} {}: {}", symbol.id.0, symbol.kind, symbol.qualified_name,
+                    symbol.ty.as_ref().map(ToString::to_string).unwrap_or_else(|| "-".into()));
+            }
+            println!("Typed expressions:");
+            let mut expressions: Vec<_> = result.semantic.expressions.iter().collect();
+            expressions.sort_by_key(|(span,_)| (span.start.byte, span.end.byte));
+            for (span,info) in expressions {
+                println!("{}:{} {:?}: {} {:?}", span.start.line, span.start.column,
+                    span.text(&source).unwrap_or(""), info.ty, info.symbol);
+            }
+        }
         if result.is_ok() {
-            println!("Syntax and initial nullability checks passed.");
+            println!("Syntax and semantic checks passed.");
             return ExitCode::SUCCESS;
         }
         return ExitCode::FAILURE;

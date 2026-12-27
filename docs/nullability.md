@@ -1,4 +1,4 @@
-# Raw-pointer nullability (v0.3)
+# Raw-pointer nullability (v0.4)
 
 Flint distinguishes non-null and nullable raw pointers in type syntax.
 
@@ -41,15 +41,13 @@ fn test(p: *mut u8, maybe: ?*mut u8) -> void {
 Outer widening (non-null to nullable) is implicit for this pass.
 Nullable-to-non-null is never implicit. Nested contracts are invariant;
 converting a pointer to a nullable-pointer slot into a pointer to a
-non-null-pointer slot (or conversely) is forbidden. Complete pointee-type
-and mutability compatibility will be enforced in a later type-checker pass.
+non-null-pointer slot (or conversely) is forbidden. The unified [semantic analyzer](semantic.md) also checks pointee type identity and disallows implicit mutability strengthening.
 
 The null literal needs a known nullable pointer context. An untyped
 `let p = null;` is rejected. Untyped variadic null arguments require an
 explicit nullable pointer cast. Integer/scalar casts into non-null raw
 pointers are conservatively rejected: they have no non-null proof yet.
-A scalar can be explicitly cast to a nullable pointer for the purposes of
-this pass; legal scalar kinds and address-range validation are future work.
+An integer can be explicitly cast to a nullable pointer; address-range validation and actual address validity are future work.
 Casting to a non-null pointer cannot bypass nullability checks. Explicit casts
 from a reference are non-null, subject to nested contracts.
 
@@ -63,9 +61,7 @@ on exit from the branch. In a refined branch, dereferencing, indexing and
 passing it to a non-null parameter are permitted.
 
 Mutable local bindings and global pointers are not narrowed automatically.
-Take an immutable local copy and compare it with null. Early-return,
-complex boolean expression, lifetime and interprocedural flow analysis
-are deferred. This is a conservative first pass, not a borrow checker.
+Take an immutable local copy and compare it with null. Early-return joins and simple short-circuit boolean refinement are recognized by the unified analyzer. Lifetime and interprocedural flow analysis are deferred. This is a conservative first pass, not a borrow checker.
 
 ## Current implementation
 
@@ -79,12 +75,7 @@ indexing and known field access. It tracks lexical locals, aliases,
 aggregate field types and nested pointer contracts. Diagnostics include
 source spans and argument position/name context.
 
-It does not replace the full semantic analyzer: unknown calls with
-pointer arguments are conservatively reported, unknown values cannot
-establish a non-null contract, and complete module linking, trait/method
-dispatch, duplicate detection, general type compatibility, pointer
-pointee mutability, definite assignment, lifetimes, ownership, integer
-address validation, and unsafe/assembly effects are not implemented.
+Nullability now runs inside the unified [semantic analyzer](semantic.md), which also checks general types, scopes, mutability and conservative definite assignment. Memory lifetime, ownership, actual integer-address validity and effects of unsafe assembly remain outside its guarantees.
 A non-null pointer is not necessarily a valid or dereferenceable address.
 The parser alone accepts both types; use the check command to run this pass.
 

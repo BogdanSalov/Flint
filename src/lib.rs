@@ -12,4 +12,7 @@ pub use token::{Keyword, Position, PrimitiveType, Radix, Span, Symbol, Token, To
 pub use parser::{parse, ParseDiagnostic, ParseErrorKind, ParseOutput, Parser};
 
 pub mod semantic;
-pub use semantic::{check, check_nullability, CheckOutput, NullabilityDiagnostic, NullabilityErrorKind};
+pub use semantic::{analyze, analyze_with_options, check, check_with_options, check_nullability,
+    CheckOutput, NullabilityDiagnostic, NullabilityErrorKind,
+    SemanticDiagnostic, SemanticErrorKind, SemanticOptions, SemanticOutput, SemanticType,
+    ExpressionInfo, FunctionType, Scope, ScopeId, SymbolId, SymbolKind, ValueCategory};

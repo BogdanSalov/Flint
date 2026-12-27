@@ -1,11 +1,9 @@
-# Flint syntax and AST (v0.3)
+# Flint syntax and AST (v0.4)
 
 The parser consumes the existing lexer output using recursive descent for
 declarations, statements and types, and a Pratt parser for expressions.
 The grammar is provisional: a syntactically valid program may still be
-semantically invalid. The separate initial nullability pass is documented in [nullability.md](nullability.md).
-General name resolution, type inference/checking, control-flow checking,
-constant evaluation, memory-safety checking and code generation are still deferred.
+semantically invalid. The separate [semantic analyzer](semantic.md) performs name resolution, strict type checking, local inference, nullability and initial control-flow checks. Full constant evaluation, memory-safety checking and code generation are deferred.
 
 ## API
 
