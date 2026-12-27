@@ -12,6 +12,7 @@ mod types;
 
 pub use analyzer::{analyze,analyze_with_options};
 pub use model::*;
+pub(crate) use types::nullability_diff;
 pub use nullability::{check_nullability,NullabilityDiagnostic,NullabilityErrorKind};
 
 use crate::{parse,ParseOutput};

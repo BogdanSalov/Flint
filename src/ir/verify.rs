@@ -28,7 +28,7 @@ pub fn verify(module:&IrModule)->Vec<IrDiagnostic>{
 fn signature_valid(s:&FunctionType)->bool{s.params.iter().all(|t|valid_type(t,false))&&valid_type(&s.result,true)}
 fn valid_type(t:&T,void:bool)->bool{match t{
     T::Error=>false,T::Primitive(P::Void)=>void,T::Pointer{target,..}|T::Reference{target,..}=>valid_type(target,true),
-    T::Array{element,..}|T::Slice(element)|T::Range(element)=>valid_type(element,false),
+    T::Array{element,..}|T::Slice(element)=>valid_type(element,false),T::Range(element)=>element.is_integer(),
     T::Tuple(ts)=>ts.iter().all(|t|valid_type(t,false)),T::Function(s)=>signature_valid(s),_=>true}}
 fn coercible(from:&T,to:&T)->bool{
     if from==to{return true;}
@@ -48,7 +48,7 @@ fn cast(kind:CastKind,a:&T,b:&T)->bool{
         (t,T::Pointer{nullability:N::Nullable,..}) if t.is_integer()=>true,
         (T::Pointer{..}|T::Reference{..},T::Primitive(P::Usize|P::Isize))=>true,
         (T::Pointer{nullability:N::Nullable,..},T::Pointer{nullability:N::NonNull,..})=>false,
-        (T::Pointer{mutable:a,..}|T::Reference{mutable:a,..},T::Pointer{mutable:b,..})=>!*b||*a,
+        (T::Pointer{mutable:a,target:x,..}|T::Reference{mutable:a,target:x},T::Pointer{mutable:b,target:y,..})=>(!*b||*a)&&!crate::semantic::nullability_diff(x,y),
         _=>false,
     }
 }

@@ -130,3 +130,39 @@ fn verifier_rejects_wrong_jump_arguments(){
     for b in &mut m.functions[0].body.as_mut().unwrap().blocks{if let Some(Terminator::Jump{args,..})=&mut b.terminator{if !args.is_empty(){args.clear();break;}}}
     assert!(verify(&m).iter().any(|d|d.message.contains("jump arguments")));
 }
+#[test]
+fn verifier_rejects_non_dominating_definition(){
+    let mut m=good("fn f(a:bool)->u8{if a{return 1;}else{return 2;}}");
+    let b=m.functions[0].body.as_mut().unwrap();
+    let yes=b.blocks.iter().find(|b|b.label=="if.then").unwrap();
+    let Some(Terminator::Return(Some(v)))=yes.terminator else{panic!()};
+    let no=b.blocks.iter_mut().find(|b|b.label=="if.else").unwrap();
+    no.terminator=Some(Terminator::Return(Some(v)));
+    assert!(verify(&m).iter().any(|d|d.message.contains("does not dominate")));
+}
+#[test]
+fn refined_pointer_borrow_keeps_declared_slot_type(){
+    let m=good("fn f(p:?*mut u8)->void{if p!=null{let slot:&?*mut u8=&p;let safe:*mut u8=p;let slot2:&*mut u8=&safe;}}");
+    let b=body(&m,"f");
+    let types:Vec<_>=instructions(b).filter_map(|i|if matches!(i.kind,Inst::AddressOf{..}){b.value_type(i.result.unwrap())}else{None}).map(ToString::to_string).collect();
+    assert_eq!(types,vec!["&?*mut u8","&*mut u8"]);
+}
+#[test]
+fn tuple_or_patterns_and_guards(){
+    let m=good("fn f(t:(u8,bool))->u8{match t{(x,true)|(x,false) if x>0u8=>{return x;}_=>{return 0;}}}");
+    let b=body(&m,"f");
+    assert!(instructions(b).any(|i|matches!(i.kind,Inst::TupleGet{..})));
+    assert!(b.blocks.iter().any(|b|b.label=="pattern.or.next"));
+    assert!(b.blocks.iter().any(|b|b.label=="match.guard.pass"));
+}
+#[test]
+fn verifier_rejects_nested_nullability_cast(){
+    use flint::ast::Nullability;
+    let mut m=good("fn f(p:*const *const u8)->void{let v=p as *const *const u8;}");
+    let b=m.functions[0].body.as_mut().unwrap();
+    let v=b.blocks.iter().flat_map(|b|&b.instructions).find(|i|matches!(i.kind,Inst::Cast{kind:CastKind::Explicit,..})).unwrap().result.unwrap();
+    let T::Pointer{target,..}=&mut b.values[v.0] else{panic!()};
+    let T::Pointer{nullability,..}=target.as_mut() else{panic!()};
+    *nullability=Nullability::Nullable;
+    assert!(verify(&m).iter().any(|d|d.message.contains("invalid instruction type/result: Cast")));
+}

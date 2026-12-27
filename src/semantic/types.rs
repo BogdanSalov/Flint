@@ -151,7 +151,7 @@ impl Analyzer<'_>{
 fn nominals(ty:&T,out:&mut Vec<SymbolId>){
     match ty {T::Named{id,..}=>out.push(*id),T::Array{element,..}=>nominals(element,out),T::Tuple(xs)=>for x in xs{nominals(x,out)},_=>{}}
 }
-pub(super) fn nullability_diff(a:&T,b:&T)->bool{
+pub(crate) fn nullability_diff(a:&T,b:&T)->bool{
     match (a,b){
         (T::Pointer{nullability:a,target:at,..},T::Pointer{nullability:b,target:bt,..})=>a!=b||nullability_diff(at,bt),
         (T::Reference{target:a,..},T::Reference{target:b,..})=>nullability_diff(a,b),

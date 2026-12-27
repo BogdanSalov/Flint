@@ -128,7 +128,10 @@ impl Analyzer<'_>{
                     if v.ty.is_pointer(){self.null_error(N::MutableBorrowOfImmutablePointer,operand.span,"mutable borrow");}
                     else{self.error(E::ImmutableAssignment,operand.span,"cannot mutably borrow an immutable place","address-of");}
                 }
-                Value::value(T::Reference{mutable,target:Box::new(v.ty)})
+                // Flow refinement describes the loaded value, not the storage
+                // layout. Borrowing the slot must retain its declared type.
+                let target=if v.whole_local{v.symbol.map(|id|self.symbol_type(id)).unwrap_or(v.ty)}else{v.ty};
+                Value::value(T::Reference{mutable,target:Box::new(target)})
             }
             UnaryOp::Volatile=>{
                 if !v.is_place(){self.error(E::InvalidOperator,span,"volatile requires an addressable place","volatile");}

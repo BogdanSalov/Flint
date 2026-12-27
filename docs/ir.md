@@ -54,8 +54,9 @@ function signatures, return and branch types, constant and instruction operand/
 result types. Invalid frontend input produces no IR. This is a structural and
 type verifier: it does not independently reconstruct frontend initialization,
 mutability, unsafe or null-refinement proofs. Taking the address of a flow-refined
-pointer storage slot is rejected during lowering rather than representing it with
-an unsound narrower pointee type; copy the proven pointer into a new local first.
+pointer storage slot retains the declared (nullable) type of the slot; only loaded
+values are refined. Copy the proven pointer into a new local to borrow a slot
+whose declared type is non-null.
 
 The dump is an inspection format, not a stable serialized IR format. Trait
 dispatch, record enum construction, module loading and borrow/lifetime analysis
