@@ -40,7 +40,7 @@ pub(super) fn uses(i:&Inst)->Vec<ValueId>{
 }
 pub(super) fn resolve(mut v:ValueId,aliases:&HashMap<ValueId,ValueId>)->ValueId{
     // Aliases arise only from dominating definitions, so cannot form cycles.
-    for _ in 0..=aliases.len(){match aliases.get(&v){Some(&next) if next!=v=>v=next,_=>return v;}}
+    for _ in 0..=aliases.len(){match aliases.get(&v){Some(&next) if next!=v=>v=next,_=>return v,}}
     panic!("cyclic optimization alias");
 }
 pub(super) fn replace_uses(body:&mut Body,aliases:&HashMap<ValueId,ValueId>){
