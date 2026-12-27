@@ -63,7 +63,7 @@ impl<'a> Analyzer<'a> {
                 }
                 ItemKind::Struct {visibility,name,fields} | ItemKind::Union {visibility,name,fields} => {
                     let kind = if matches!(&item.kind,ItemKind::Struct {..}) {K::Struct} else {K::Union};
-                    if let Some(parent) = self.register(qualified(module,&name.kind),module.to_vec(),kind,*visibility,name.span,false,Decl::Aggregate(fields),true) {
+                    if let Some(parent) = self.register(qualified(module,&name.kind),module.to_vec(),kind,*visibility,name.span,false,Decl::Aggregate,true) {
                         self.collect_fields(parent,fields,module);
                     }
                 }

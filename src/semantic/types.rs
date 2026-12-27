@@ -1,4 +1,4 @@
-use super::{analyzer::{Analyzer,Decl,Qname}, model::*, NullabilityErrorKind as N};
+use super::{analyzer::{Analyzer,Decl}, model::*, NullabilityErrorKind as N};
 use crate::{ast::*, token::{PrimitiveType as P,Span}};
 use std::collections::HashSet;
 use SemanticErrorKind as E;
@@ -16,7 +16,7 @@ impl Analyzer<'_>{
         let module=self.modules[id.0].clone();
         let result=match self.decls[id.0]{
             Some(Decl::Alias(target))=>self.resolve_type(target,&module),
-            Some(Decl::Aggregate(_)|Decl::Enum(_))=>self.named(id),
+            Some(Decl::Aggregate|Decl::Enum(_))=>self.named(id),
             Some(Decl::Field(field))=>{let ty=self.resolve_type(&field.ty,&module);self.value_type(&ty,field.ty.span);ty}
             Some(Decl::Global(b))=>b.ty.as_ref().map(|t|{let ty=self.resolve_type(t,&module);self.value_type(&ty,t.span);ty}).unwrap_or(T::Error),
             Some(Decl::Function(f)|Decl::TraitMethod(f))=>{

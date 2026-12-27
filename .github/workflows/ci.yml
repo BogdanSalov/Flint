@@ -13,7 +13,7 @@ jobs:
       - name: Install stable Rust
         run: rustup toolchain install stable
       - name: Build and test
-        run: cargo +stable test --locked --all-targets
+        run: cargo +stable test --locked --all-targets --no-fail-fast
       - name: Exercise the command line
         run: cargo +stable run --locked -- lex examples/hello.flint
       - name: Parse Flint example

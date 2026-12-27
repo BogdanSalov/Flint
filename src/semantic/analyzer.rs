@@ -1,13 +1,13 @@
 //! Semantic passes: declaration collection, resolution, type checking and flow.
 use super::{model::*, NullabilityErrorKind as N};
-use crate::{ast::*, token::{PrimitiveType as P, Span}};
+use crate::{ast::*, token::Span};
 use std::collections::{HashMap, HashSet};
 
 pub(super) type Qname=Vec<String>;
 #[derive(Clone, Copy)]
 pub(super) enum Decl<'a>{
     Module, Import(&'a Path), Function(&'a Function), TraitMethod(&'a Function),
-    Global(&'a Binding), Alias(&'a Type), Aggregate(&'a [Field]), Enum(&'a [Variant]),
+    Global(&'a Binding), Alias(&'a Type), Aggregate, Enum(&'a [Variant]),
     Variant(SymbolId,&'a Variant), Field(&'a Field), Trait,
 }
 type PendingImpl<'a>=(Qname,Option<&'a Type>,&'a Type,&'a [Item],Span);

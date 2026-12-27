@@ -3,7 +3,7 @@ use flint::ast::{ItemKind, Nullability as N, TypeKind};
 
 fn valid(source: &str) {
     let result = check(source);
-    assert!(result.is_ok(), "syntax: {:?}, nullability: {:?}", result.syntax.diagnostics, result.diagnostics);
+    assert!(result.is_ok(), "syntax: {:?}, nullability: {:?}, semantic: {:?}", result.syntax.diagnostics, result.diagnostics, result.semantic.diagnostics);
 }
 fn errors(source: &str) -> Vec<E> {
     let result = check(source);
