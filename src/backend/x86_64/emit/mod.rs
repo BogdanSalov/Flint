@@ -34,7 +34,8 @@ fn function_symbol(f:&Function)->Result<String>{
         else{format!(".Lflint_fn_{}",f.symbol.0)})
 }
 fn global_symbol(g:&Global)->String{
-    if g.name.starts_with("std::sys::")&&g.storage==crate::ast::Storage::Const{return format!(".Lflint_global_{}",g.symbol.0);}
+    // Bundled constant declarations are repeated in each importing unit.
+    if (g.name.starts_with("std::sys::")||g.name.starts_with("std::io::"))&&g.storage==crate::ast::Storage::Const{return format!(".Lflint_global_{}",g.symbol.0);}
     if g.visibility==Visibility::Public{if native_identifier(&g.name){g.name.clone()}else{format!("__flint_global_{}",hex(&g.name))}}
     else{format!(".Lflint_global_{}",g.symbol.0)}
 }
