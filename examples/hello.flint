@@ -1,0 +1,22 @@
+// Syntax sample for the lexer, not an executable program yet.
+extern fn port_write(port: u16, value: u8) -> void;
+
+fn add(a: u64, b: u64) -> u64 {
+    return a + b;
+}
+
+fn kernel_entry() -> void {
+    let flags: u64 = 0b1000u64;
+    let address: usize = 0xB8000usize;
+    let pi: f64 = 3.14159f64;
+    let enabled: bool = true;
+    let greeting: str = "Hello, Flint!";
+
+    unsafe {
+        asm {
+            nop
+            pause
+        }
+    }
+    return;
+}
