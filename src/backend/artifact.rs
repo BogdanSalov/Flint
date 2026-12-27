@@ -32,7 +32,7 @@ pub fn write_artifact(assembly:&str,kind:ArtifactKind,path:&Path)->Result<()>{
     let output=match kind{
         ArtifactKind::Object=>&object,
         ArtifactKind::LinuxExecutable=>{
-            tool(Command::new("ld").args(["-m","elf_x86_64","-static","-e","_start","-o"]).arg(&bin).arg(&object))?;&bin
+            tool(Command::new("ld").args(["-m","elf_x86_64","-static","--fatal-warnings","-e","_start","-o"]).arg(&bin).arg(&object))?;&bin
         }
         ArtifactKind::HostedExecutable=>{
             tool(Command::new("cc").args(["-m64","-no-pie","-o"]).arg(&bin).arg(&object))?;&bin

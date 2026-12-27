@@ -54,3 +54,11 @@ jobs:
           cargo +stable run --locked -- obj examples/systems.flint -o /tmp/flint-systems.o
           readelf -h /tmp/flint-systems.o
           cargo +stable run --locked -- layout examples/systems.flint
+      - name: Link with hosted C runtime
+        run: |
+          cargo +stable run --locked -- build examples/native.flint --hosted -o /tmp/flint-hosted
+          set +e
+          /tmp/flint-hosted
+          status=$?
+          set -e
+          test "$status" = 42

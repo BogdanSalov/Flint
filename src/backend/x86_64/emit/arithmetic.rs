@@ -106,7 +106,7 @@ impl FnGen<'_,'_>{
             let pos=self.fresh();self.ins("test r11, r11");self.ins(format!("jns {pos}"));self.ins("neg rcx");self.ins("adc r11, 0");self.ins("neg r11");self.label(pos);
         }
         let again=self.fresh();let sub=self.fresh();let skip=self.fresh();
-        self.ins("xor r8d, r8d");self.ins("xor r9d, r9d");self.ins("mov edi, 128");self.label(again);
+        self.ins("xor r8d, r8d");self.ins("xor r9d, r9d");self.ins("mov edi, 128");self.label(&again);
         self.ins("shl rax, 1");self.ins("rcl r10, 1");self.ins("rcl r8, 1");self.ins("rcl r9, 1");
         // Carry is the 129th remainder bit, which makes subtraction mandatory.
         self.ins(format!("jc {sub}"));self.ins("cmp r9, r11");self.ins(format!("ja {sub}"));self.ins(format!("jb {skip}"));self.ins("cmp r8, rcx");self.ins(format!("jb {skip}"));
