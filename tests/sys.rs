@@ -40,7 +40,7 @@ fn interface_matches_self_hosted_implementation(){
 fn import_and_unsafe_contract(){
     assert!(check("import std::sys; fn f()->isize{return sys::getpid();}").is_ok());
     assert!(check("import std::sys::getpid as pid; fn f()->isize{return pid();}").is_ok());
-    assert!(check("import std; fn f()->isize{return std::sys::getpid();}").is_ok());
+    assert!(check("import std as s; fn f()->isize{return s::sys::getpid();}").is_ok());
     assert!(check("fn f()->isize{return std::sys::getpid();}").is_ok());
     assert!(!check("import std::sys; fn f(p:*const u8)->isize{return sys::write(1,p,1usize);}").is_ok());
     assert!(!check("import std::sys; unsafe fn f()->isize{return sys::read(0,null,1usize);}").is_ok());
@@ -132,6 +132,31 @@ fn main()->i32{
         }
     }
     return 5;
+}"#,42,b"");
+    }
+    #[test]
+    fn file_mapping_uses_nonzero_sixth_argument(){
+        both(r#"
+import std::sys;
+fn main()->i32{
+    let path:[u8; 4]=[109,97,112,0];
+    let sent:u8=42;
+    unsafe{
+        let fd=sys::openat(sys::AT_FDCWD,&path[0] as *const u8,sys::O_CREAT|sys::O_RDWR|sys::O_EXCL,384u32);
+        if sys::is_error(fd){return 1;}
+        if sys::ftruncate(fd as i32,8192i64)!=0isize{return 2;}
+        if sys::pwrite(fd as i32,&sent as *const u8,1usize,4096i64)!=1isize{return 3;}
+        let raw=sys::mmap(null,4096usize,sys::PROT_READ,sys::MAP_PRIVATE,fd as i32,4096i64);
+        if sys::is_error(raw){return 4;}
+        let p=raw as ?*mut u8;
+        if p!=null{
+            if p[0]!=42u8{return 5;}
+            if sys::munmap(p,4096usize)!=0isize{return 6;}
+        }else{return 7;}
+        sys::close(fd as i32);
+        sys::unlinkat(sys::AT_FDCWD,&path[0] as *const u8,0u32);
+    }
+    return 42;
 }"#,42,b"");
     }
     #[test]
