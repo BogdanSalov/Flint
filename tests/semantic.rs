@@ -74,6 +74,8 @@ fn duplicate_names_and_lexical_scope(){
 fn modules_imports_privacy_and_unknown_types(){
     good("module m { pub fn f() -> u32 { return 1; } } import m::f as g; fn x() -> u32 { return g(); }");
     bad("module m { fn private() -> void {} } fn f() -> void { m::private(); }",E::PrivateSymbol);
+    good("module kernel::memory; import kernel::memory as mem;");
+    bad("module kernel { module memory {} } import kernel::memory as mem;",E::PrivateSymbol);
     bad("import no::such;",E::UnknownName);
     bad("import b as a; import a as b;",E::ImportCycle);
     bad("fn f(x: Missing) -> void {}",E::UnknownType);

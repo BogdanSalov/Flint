@@ -81,7 +81,8 @@ remain future work.
   support forward references. Private items/fields are visible within the
   declaring module and its descendants. Inline modules and direct imports
   (including aliases) resolve within the source; external module declarations
-  create namespace placeholders, but no filesystem/module loader runs yet.
+  create namespace placeholders, but no filesystem/module loader runs yet. A multi-segment
+  module declaration is visible from its lexical declaring module.
 - Inherent associated functions are callable through `Type::function`.
   Trait implementations require matching function signatures and all
   non-default methods; duplicate trait implementations are rejected.

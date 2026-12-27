@@ -30,9 +30,11 @@ impl<'a> Analyzer<'a> {
     fn module_path(&mut self, parent: &[String], path: &Path, visibility: Visibility) -> Option<Qname> {
         let mut key = parent.to_vec();
         for (i, segment) in path.kind.iter().enumerate() {
-            let declaring = key.clone();
-            key.push(segment.kind.clone());
             let final_segment = i + 1 == path.kind.len();
+            // A multi-segment module declaration belongs to its lexical
+            // declaring module, not to a synthetic intermediate namespace.
+            let declaring = if final_segment { parent.to_vec() } else { key.clone() };
+            key.push(segment.kind.clone());
             if let Some(&id) = self.names.get(&key) {
                 if self.output.symbols[id.0].kind != K::Module {
                     self.error(E::DuplicateSymbol, segment.span, format!("{} is not a module", key.join("::")), "module");
@@ -42,7 +44,7 @@ impl<'a> Analyzer<'a> {
                     self.error(E::DuplicateSymbol, segment.span, format!("duplicate module {}", key.join("::")), "module");
                     return None;
                 }
-                if final_segment { self.output.symbols[id.0].visibility = visibility; }
+                if final_segment { self.output.symbols[id.0].visibility = visibility; self.modules[id.0] = declaring; }
             } else {
                 let id = self.register(key.clone(), declaring, K::Module, visibility, segment.span, false, Decl::Module, true)?;
                 if final_segment { self.explicit_modules.insert(id); }
