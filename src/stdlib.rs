@@ -9,6 +9,8 @@ pub const MEM_API:&str=include_str!("../stdlib/mem/api.flint");
 pub const LINUX_ALLOC_SOURCE:&str=include_str!("../stdlib/alloc/linux/x86_64/alloc.flint");
 pub const LINUX_ALLOC_API:&str=include_str!("../stdlib/alloc/linux/x86_64/api.flint");
 pub const STR_SOURCE:&str=include_str!("../stdlib/str/str.flint");
+pub const IO_SOURCE:&str=include_str!("../stdlib/io/io.flint");
+pub const IO_API:&str=include_str!("../stdlib/io/api.flint");
 pub const STR_API:&str=include_str!("../stdlib/str/api.flint");
 
 /// Load bundled interfaces by qualified reference/import; append them to
@@ -25,12 +27,14 @@ pub fn expand_std(source:&str,linux_sys:bool)->Cow<'_,str>{
     let mem=root||uses("mem");
     let alloc=linux_sys&&(root||uses("alloc"));
     let strings=linux_sys&&(root||uses("str"));
-    if !(sys||mem||alloc||strings){return Cow::Borrowed(source);}
+    let io=linux_sys&&(root||uses("io"));
+    if !(sys||mem||alloc||strings||io){return Cow::Borrowed(source);}
     let mut expanded=source.to_owned();
     if sys{expanded.push('\n');expanded.push_str(LINUX_SYS_API);}
     if mem{expanded.push('\n');expanded.push_str(MEM_API);}
     if alloc{expanded.push('\n');expanded.push_str(LINUX_ALLOC_API);}
     if strings{expanded.push('\n');expanded.push_str(STR_API);}
+    if io{expanded.push('\n');expanded.push_str(IO_API);}
     Cow::Owned(expanded)
 }
 pub fn expand_linux_std(source:&str)->Cow<'_,str>{expand_std(source,true)}

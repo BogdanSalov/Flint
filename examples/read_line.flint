@@ -1,0 +1,38 @@
+import std::io;
+import std::sys;
+import std::str;
+
+fn main() -> i32 {
+    unsafe {
+        let r=io::reader_new(sys::STDIN);
+        if r!=null {
+            let data=std::alloc::alloc(1024usize);
+            if data!=null {
+                // Retain one reader for successive lines. This demo accepts
+                // a single line of up to 1024 bytes, including LF.
+                match io::read_line(r,data,1024usize) {
+                    (status,count,complete) => {
+                        if status<0isize || !complete {
+                            std::alloc::free(data);
+                            io::reader_destroy(r);
+                            io::eprintln("Input error or line too long");
+                            return 2;
+                        }
+                        match str::from_utf8(data,count) {
+                            (ok,text) => {
+                                if ok { io::print(text); }
+                                else { io::eprintln("Invalid UTF-8"); }
+                                std::alloc::free(data);
+                                io::reader_destroy(r);
+                                if !ok { return 3; }
+                                return 0;
+                            }
+                        }
+                    }
+                }
+            }
+            io::reader_destroy(r);
+        }
+    }
+    return 1;
+}

@@ -110,3 +110,19 @@ pub fn compile_str()->Result<String>{
     let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("std::str optimization failed: {es:?}")))?;
     emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("std::str code generation failed: {es:?}")))
 }
+
+/// Compile descriptor and buffered I/O using the bundled Flint libraries.
+pub fn compile_io()->Result<String>{
+    use crate::stdlib::{IO_SOURCE,LINUX_SYS_API,STR_API,LINUX_ALLOC_API,MEM_API};
+    let source=format!("{IO_SOURCE}\n{LINUX_SYS_API}\n{STR_API}\n{LINUX_ALLOC_API}\n{MEM_API}");
+    let r=build_ir(&source);
+    let Some(module)=r.module else{
+        let errors:Vec<_>=r.checked.syntax.lexical_diagnostics.iter().map(ToString::to_string)
+            .chain(r.checked.syntax.diagnostics.iter().map(ToString::to_string))
+            .chain(r.checked.semantic.diagnostics.iter().map(ToString::to_string))
+            .chain(r.diagnostics.iter().map(ToString::to_string)).collect();
+        return Err(BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("bundled std::io did not compile:\n{}",errors.join("\n"))));
+    };
+    let optimized=optimize(&module,OptimizationOptions::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::InvalidIr,format!("std::io optimization failed: {es:?}")))?;
+    emit_assembly(&optimized.module,X86Options::default()).map_err(|es|BackendDiagnostic::new(BackendErrorKind::Unsupported,format!("std::io code generation failed: {es:?}")))
+}

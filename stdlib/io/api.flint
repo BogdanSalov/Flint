@@ -1,0 +1,36 @@
+// Public descriptor and buffered I/O interface.
+pub module std::io {
+    pub const BUFFER_SIZE: usize = 4096;
+    pub struct Reader { fd: i32, data: *mut u8, start: usize, end: usize }
+    pub struct Writer { fd: i32, data: *mut u8, start: usize, end: usize }
+    pub extern "flint" unsafe fn read_bytes(fd: i32, data: *mut u8, count: usize) -> isize;
+    pub extern "flint" unsafe fn write_bytes(fd: i32, data: *const u8, count: usize) -> isize;
+    pub extern "flint" unsafe fn read_exact(fd: i32, data: *mut u8, count: usize) -> (isize,usize);
+    pub extern "flint" unsafe fn write_all_bytes(fd: i32, data: *const u8, count: usize) -> (isize,usize);
+    pub extern "flint" fn write(fd: i32, text: str) -> isize;
+    pub extern "flint" fn write_line(fd: i32, text: str) -> isize;
+    pub extern "flint" fn print(text: str) -> isize;
+    pub extern "flint" fn println(text: str) -> isize;
+    pub extern "flint" fn eprint(text: str) -> isize;
+    pub extern "flint" fn eprintln(text: str) -> isize;
+    pub extern "flint" fn write_i64(fd: i32, value: i64) -> isize;
+    pub extern "flint" fn write_u64(fd: i32, value: u64) -> isize;
+    pub extern "flint" fn write_hex(fd: i32, value: u64) -> isize;
+    pub extern "flint" fn write_bool(fd: i32, value: bool) -> isize;
+    pub extern "flint" fn print_i64(value: i64) -> isize;
+    pub extern "flint" fn print_u64(value: u64) -> isize;
+    pub extern "flint" fn print_hex(value: u64) -> isize;
+    pub extern "flint" fn print_bool(value: bool) -> isize;
+    pub extern "flint" unsafe fn reader_new(fd: i32) -> ?*mut Reader;
+    pub extern "flint" unsafe fn reader_destroy(r: ?*mut Reader) -> void;
+    pub extern "flint" unsafe fn reader_buffered(r: *const Reader) -> usize;
+    pub extern "flint" unsafe fn reader_read(r: *mut Reader, dest: *mut u8, count: usize) -> isize;
+    pub extern "flint" unsafe fn read_line(r: *mut Reader, dest: *mut u8, capacity: usize) -> (isize,usize,bool);
+    pub extern "flint" unsafe fn writer_new(fd: i32) -> ?*mut Writer;
+    pub extern "flint" unsafe fn writer_pending(w: *const Writer) -> usize;
+    pub extern "flint" unsafe fn writer_flush(w: *mut Writer) -> isize;
+    pub extern "flint" unsafe fn writer_write_bytes(w: *mut Writer, data: *const u8, count: usize) -> isize;
+    pub extern "flint" unsafe fn writer_write(w: *mut Writer, text: str) -> isize;
+    pub extern "flint" unsafe fn writer_destroy(w: ?*mut Writer) -> void;
+    pub extern "flint" unsafe fn writer_finish(w: *mut Writer) -> isize;
+}

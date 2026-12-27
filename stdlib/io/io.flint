@@ -1,0 +1,260 @@
+// Linux descriptor I/O, implemented in Flint over std::sys.
+// No libc, implicit global buffers, or automatic descriptor ownership.
+pub module std::io {
+    import std::sys;
+    import std::str as strings;
+    import std::alloc;
+    import std::mem;
+
+    pub const BUFFER_SIZE: usize = 4096;
+    const MAX_COUNT: usize = 9223372036854775807usize;
+
+    pub struct Reader { fd: i32, data: *mut u8, start: usize, end: usize }
+    pub struct Writer { fd: i32, data: *mut u8, start: usize, end: usize }
+
+    // A single syscall, automatically retrying interrupted operations.
+    pub unsafe fn read_bytes(fd: i32, data: *mut u8, count: usize) -> isize {
+        if count > MAX_COUNT { return -(sys::EINVAL as isize); }
+        if count == 0usize { return 0isize; }
+        loop {
+            let n = sys::read(fd, data, count);
+            if n != -(sys::EINTR as isize) { return n; }
+        }
+    }
+    pub unsafe fn write_bytes(fd: i32, data: *const u8, count: usize) -> isize {
+        if count > MAX_COUNT { return -(sys::EINVAL as isize); }
+        if count == 0usize { return 0isize; }
+        loop {
+            let n = sys::write(fd, data, count);
+            if n != -(sys::EINTR as isize) { return n; }
+        }
+    }
+    // (status, transferred). On error progress is still available to callers.
+    // A short successful read_exact indicates EOF.
+    pub unsafe fn read_exact(fd: i32, data: *mut u8, count: usize) -> (isize,usize) {
+        if count > MAX_COUNT { return (-(sys::EINVAL as isize),0usize); }
+        let mut done: usize = 0;
+        while done < count {
+            let n = read_bytes(fd, &mut data[done] as *mut u8, count-done);
+            if n < 0isize { return (n,done); }
+            if n == 0isize { return (0isize,done); }
+            done += n as usize;
+        }
+        return (0isize,done);
+    }
+    pub unsafe fn write_all_bytes(fd: i32, data: *const u8, count: usize) -> (isize,usize) {
+        if count > MAX_COUNT { return (-(sys::EINVAL as isize),0usize); }
+        let mut done: usize = 0;
+        while done < count {
+            let n = write_bytes(fd, &data[done] as *const u8, count-done);
+            if n < 0isize { return (n,done); }
+            if n == 0isize { return (-(sys::EIO as isize),done); }
+            done += n as usize;
+        }
+        return (0isize,done);
+    }
+
+    // Text helpers return bytes written, or negative Linux errno.
+    pub fn write(fd: i32, text: str) -> isize {
+        let count = strings::len(text);
+        if count == 0usize { return 0isize; }
+        let data = strings::as_ptr(text);
+        unsafe {
+            if data != null {
+                match write_all_bytes(fd,data,count) {
+                    (status,done) => {
+                        if status < 0isize { return status; }
+                        return done as isize;
+                    }
+                }
+            }
+        }
+        return -(sys::EFAULT as isize);
+    }
+    pub fn write_line(fd: i32, text: str) -> isize {
+        if strings::len(text) >= MAX_COUNT { return -(sys::EINVAL as isize); }
+        let n = write(fd,text);
+        if n < 0isize { return n; }
+        let lf = write(fd,"\n");
+        if lf < 0isize { return lf; }
+        return n+lf;
+    }
+    pub fn print(text: str) -> isize { return write(sys::STDOUT,text); }
+    pub fn println(text: str) -> isize { return write_line(sys::STDOUT,text); }
+    pub fn eprint(text: str) -> isize { return write(sys::STDERR,text); }
+    pub fn eprintln(text: str) -> isize { return write_line(sys::STDERR,text); }
+
+    // Typed integer formatting on the stack; no heap allocation.
+    fn write_number(fd: i32, value: u64, negative: bool, base: u64) -> isize {
+        let mut digits: [u8;21] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+        let mut rest = value;
+        let mut pos: usize = 21;
+        loop {
+            pos -= 1usize;
+            let digit = (rest % base) as u8;
+            if digit < 10u8 { digits[pos] = 48u8+digit; }
+            else { digits[pos] = 87u8+digit; }
+            rest /= base;
+            if rest == 0u64 { break; }
+        }
+        if negative { pos -= 1usize; digits[pos] = 45u8; }
+        unsafe {
+            match write_all_bytes(fd,&digits[pos] as *const u8,21usize-pos) {
+                (status,done) => {
+                    if status < 0isize { return status; }
+                    return done as isize;
+                }
+            }
+        }
+    }
+    pub fn write_i64(fd: i32, value: i64) -> isize {
+        if value < 0i64 { return write_number(fd,0u64-(value as u64),true,10u64); }
+        return write_number(fd,value as u64,false,10u64);
+    }
+    pub fn write_u64(fd: i32, value: u64) -> isize { return write_number(fd,value,false,10u64); }
+    pub fn write_hex(fd: i32, value: u64) -> isize { return write_number(fd,value,false,16u64); }
+    pub fn write_bool(fd: i32, value: bool) -> isize {
+        if value { return write(fd,"true"); }
+        return write(fd,"false");
+    }
+    pub fn print_i64(value: i64) -> isize { return write_i64(sys::STDOUT,value); }
+    pub fn print_u64(value: u64) -> isize { return write_u64(sys::STDOUT,value); }
+    pub fn print_hex(value: u64) -> isize { return write_hex(sys::STDOUT,value); }
+    pub fn print_bool(value: bool) -> isize { return write_bool(sys::STDOUT,value); }
+
+    // Reader/Writer borrow an fd; they never close it. All owner operations
+    // require a live exclusive handle and serialized allocator access.
+    pub unsafe fn reader_new(fd: i32) -> ?*mut Reader {
+        let raw = alloc::alloc_aligned(sizeof(Reader),alignof(Reader));
+        if raw != null {
+            let r = raw as ?*mut Reader;
+            if r != null {
+                let data = alloc::alloc(BUFFER_SIZE);
+                if data != null {
+                    r.fd=fd; r.data=data; r.start=0usize; r.end=0usize;
+                    return r;
+                }
+            }
+            alloc::free(raw);
+        }
+        return null;
+    }
+    pub unsafe fn reader_destroy(r: ?*mut Reader) -> void {
+        if r != null { alloc::free(r.data); alloc::free(r as *mut u8); }
+    }
+    pub unsafe fn reader_buffered(r: *const Reader) -> usize { return r.end-r.start; }
+    // Only refill if there are no unread bytes.
+    unsafe fn reader_fill(r: *mut Reader) -> isize {
+        if r.start < r.end { return (r.end-r.start) as isize; }
+        r.start=0usize; r.end=0usize;
+        let n=read_bytes(r.fd,r.data,BUFFER_SIZE);
+        if n > 0isize { r.end=n as usize; }
+        return n;
+    }
+    // At most one refill; short reads are normal.
+    pub unsafe fn reader_read(r: *mut Reader, dest: *mut u8, count: usize) -> isize {
+        if count > MAX_COUNT { return -(sys::EINVAL as isize); }
+        if count == 0usize { return 0isize; }
+        let available=reader_fill(r);
+        if available <= 0isize { return available; }
+        let mut n=available as usize;
+        if count < n { n=count; }
+        let p=r.data;
+        mem::copy_nonoverlapping(dest,&p[r.start] as *const u8,n);
+        r.start+=n;
+        return n as isize;
+    }
+    // (status, bytes copied, complete). Includes LF, preserves all trailing
+    // buffered bytes, never discards an oversized line. A full fragment is
+    // incomplete unless LF was encountered; EOF reports complete.
+    pub unsafe fn read_line(r: *mut Reader, dest: *mut u8, capacity: usize) -> (isize,usize,bool) {
+        if capacity == 0usize || capacity > MAX_COUNT { return (-(sys::EINVAL as isize),0usize,false); }
+        let mut done: usize=0;
+        while done < capacity {
+            let available=reader_fill(r);
+            if available < 0isize { return (available,done,false); }
+            if available == 0isize { return (0isize,done,true); }
+            let mut n=available as usize;
+            if capacity-done < n { n=capacity-done; }
+            let p=r.data;
+            let mut take:usize=0;
+            let mut complete=false;
+            while take<n {
+                let byte=p[r.start+take];
+                take+=1usize;
+                if byte==10u8 { complete=true; break; }
+            }
+            mem::copy_nonoverlapping(&mut dest[done] as *mut u8,&p[r.start] as *const u8,take);
+            r.start+=take; done+=take;
+            if complete { return (0isize,done,true); }
+        }
+        return (0isize,done,false);
+    }
+
+    pub unsafe fn writer_new(fd: i32) -> ?*mut Writer {
+        let raw=alloc::alloc_aligned(sizeof(Writer),alignof(Writer));
+        if raw!=null {
+            let w=raw as ?*mut Writer;
+            if w!=null {
+                let data=alloc::alloc(BUFFER_SIZE);
+                if data!=null {
+                    w.fd=fd; w.data=data; w.start=0usize; w.end=0usize;
+                    return w;
+                }
+            }
+            alloc::free(raw);
+        }
+        return null;
+    }
+    pub unsafe fn writer_pending(w: *const Writer) -> usize { return w.end-w.start; }
+    // Preserve unwritten suffix after partial writes or EAGAIN/error.
+    pub unsafe fn writer_flush(w: *mut Writer) -> isize {
+        let p=w.data;
+        while w.start<w.end {
+            let n=write_bytes(w.fd,&p[w.start] as *const u8,w.end-w.start);
+            if n<0isize { return n; }
+            if n==0isize { return -(sys::EIO as isize); }
+            w.start+=n as usize;
+        }
+        w.start=0usize; w.end=0usize;
+        return 0isize;
+    }
+    // Return accepted input bytes, which may be buffered rather than sent.
+    // If a flush fails after accepting input, report the partial count.
+    pub unsafe fn writer_write_bytes(w: *mut Writer, data: *const u8, count: usize) -> isize {
+        if count>MAX_COUNT { return -(sys::EINVAL as isize); }
+        let mut done:usize=0;
+        let p=w.data;
+        while done<count {
+            if w.end==BUFFER_SIZE {
+                let status=writer_flush(w);
+                if status<0isize {
+                    if done!=0usize { return done as isize; }
+                    return status;
+                }
+            }
+            let mut n=BUFFER_SIZE-w.end;
+            if count-done<n { n=count-done; }
+            mem::copy_nonoverlapping(&mut p[w.end] as *mut u8,&data[done] as *const u8,n);
+            w.end+=n; done+=n;
+        }
+        return done as isize;
+    }
+    pub unsafe fn writer_write(w: *mut Writer, text: str) -> isize {
+        let count=strings::len(text);
+        if count==0usize { return 0isize; }
+        let p=strings::as_ptr(text);
+        if p!=null { return writer_write_bytes(w,p,count); }
+        return -(sys::EFAULT as isize);
+    }
+    // Discard pending output. To finish normally use writer_finish.
+    pub unsafe fn writer_destroy(w: ?*mut Writer) -> void {
+        if w!=null { alloc::free(w.data); alloc::free(w as *mut u8); }
+    }
+    // Flush and destroy on success only; leave the owner live on failure.
+    pub unsafe fn writer_finish(w: *mut Writer) -> isize {
+        let status=writer_flush(w);
+        if status==0isize { writer_destroy(w); }
+        return status;
+    }
+}

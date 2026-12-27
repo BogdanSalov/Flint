@@ -1,0 +1,9 @@
+import std::io;
+
+fn main() -> i32 {
+    if io::println("Привіт, Flint!") < 0isize { return 1; }
+    io::print("Number: ");
+    io::print_i64(-42i64);
+    io::println("");
+    return 0;
+}

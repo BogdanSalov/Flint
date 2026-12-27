@@ -124,3 +124,14 @@ jobs:
           ld -m elf_x86_64 -static --fatal-warnings -e _start -o /tmp/flint-string-manual /tmp/flint-rt/crt0.o /tmp/flint-rt/runtime.o /tmp/flint-string-main.o /tmp/flint-rt/libflint_str.a /tmp/flint-rt/libflint_alloc.a /tmp/flint-rt/libflint_sys.a /tmp/flint-rt/libflint_mem.a
           test "$(/tmp/flint-string-manual)" = "Привіт, Flint!"
           test -z "$(nm -u /tmp/flint-string-manual)"
+      - name: Compile and run Flint std::io
+        run: |
+          cargo +stable run --locked -- check examples/io.flint
+          cargo +stable run --locked -- build examples/io.flint -o /tmp/flint-io
+          test "$(/tmp/flint-io)" = "$(printf 'Привіт, Flint!\nNumber: -42')"
+          cargo +stable run --locked -- obj examples/io.flint --entry -o /tmp/flint-io-main.o
+          ld -m elf_x86_64 -static --fatal-warnings -e _start -o /tmp/flint-io-manual /tmp/flint-rt/crt0.o /tmp/flint-rt/runtime.o /tmp/flint-io-main.o /tmp/flint-rt/libflint_io.a /tmp/flint-rt/libflint_str.a /tmp/flint-rt/libflint_alloc.a /tmp/flint-rt/libflint_sys.a /tmp/flint-rt/libflint_mem.a
+          test "$(/tmp/flint-io-manual)" = "$(/tmp/flint-io)"
+          test -z "$(nm -u /tmp/flint-io-manual)"
+          cargo +stable run --locked -- build examples/read_line.flint -o /tmp/flint-read-line
+          test "$(printf 'Flint\n' | /tmp/flint-read-line)" = Flint
