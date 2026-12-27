@@ -1,5 +1,5 @@
 //! CLI for inspecting lexical tokens and the parsed syntax tree.
-use flint::{check, lex, parse};
+use flint::{build_ir, check, lex, parse};
 use std::{env, fs, process::ExitCode};
 
 fn main() -> ExitCode {
@@ -11,10 +11,11 @@ fn main() -> ExitCode {
         || command.as_deref() == Some(std::ffi::OsStr::new("ast"));
     let typed_mode = command.as_deref() == Some(std::ffi::OsStr::new("types"));
     let check_mode = typed_mode || command.as_deref() == Some(std::ffi::OsStr::new("check"));
-    if !(lex_mode || parse_mode || check_mode)
+    let ir_mode = command.as_deref() == Some(std::ffi::OsStr::new("ir"));
+    if !(lex_mode || parse_mode || check_mode || ir_mode)
         || path.is_none() || args.next().is_some()
     {
-        eprintln!("Usage: flint <lex|parse|ast|check|types> <source.flint>");
+        eprintln!("Usage: flint <lex|parse|ast|check|types|ir> <source.flint>");
         return ExitCode::from(2);
     }
     let path = path.unwrap();
@@ -25,6 +26,15 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if ir_mode {
+        let result = build_ir(&source);
+        for error in &result.checked.syntax.lexical_diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
+        for error in &result.checked.syntax.diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
+        for error in &result.checked.semantic.diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
+        for error in &result.diagnostics { eprintln!("{}:{error}", path.to_string_lossy()); }
+        if let Some(module) = &result.module { print!("{module}"); }
+        return if result.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     if check_mode {
         let result = check(&source);
         for error in &result.syntax.lexical_diagnostics {

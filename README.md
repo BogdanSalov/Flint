@@ -4,7 +4,7 @@ Flint is an experimental systems programming language designed for static,
 strict typing and low-level programming, including inline assembly.
 
 The compiler front end includes a handwritten lexer, recursive-descent parser,
-Pratt expression parser, owned AST and a multi-pass semantic analyzer. It has no external dependencies.
+Pratt expression parser, owned AST, a multi-pass semantic analyzer, and typed, target-independent IR. It has no external dependencies.
 Both lexer and parser retain half-open UTF-8 source spans and recoverable diagnostics.
 
 ## Try it
@@ -19,9 +19,10 @@ cargo run -- ast examples/systems.flint
 cargo run -- check examples/nullability.flint
 cargo run -- check examples/systems.flint
 cargo run -- types examples/hello.flint
+cargo run -- ir examples/systems.flint
 ```
 
-Example of the proposed source syntax (currently parsed only):
+Example of Flint source syntax:
 
 ```flint
 fn add(a: u64, b: u64) -> u64 {
@@ -57,7 +58,8 @@ assert_eq!(output.program.items.len(), 1);
 - [Parser and AST specification](docs/parser.md)
 - [Pointer nullability specification](docs/nullability.md)
 - [Semantic analysis specification](docs/semantic.md)
+- [Intermediate representation specification](docs/ir.md)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 
-**Status:** lexer + parser + AST + semantic analyzer (symbol resolution, strict type checking, pointer nullability and initial flow validation). Lifetime/borrow checking, full target layout/ABI, inline assembly validation, IR and machine-code generation are not implemented yet.
+**Status:** lexer + parser + AST + semantic analyzer (symbol resolution, strict type checking, pointer nullability and initial flow validation) + verified control-flow IR. Lifetime/borrow checking, full target layout/ABI, inline assembly validation, optimization and machine-code generation are not implemented yet.

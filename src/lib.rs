@@ -16,3 +16,6 @@ pub use semantic::{analyze, analyze_with_options, check, check_with_options, che
     CheckOutput, NullabilityDiagnostic, NullabilityErrorKind,
     SemanticDiagnostic, SemanticErrorKind, SemanticOptions, SemanticOutput, SemanticType,
     ExpressionInfo, FunctionType, Scope, ScopeId, SymbolId, SymbolKind, ValueCategory};
+
+pub mod ir;
+pub use ir::{build_ir, build_ir_with_options, IrModule, IrOutput, IrDiagnostic, IrErrorKind};

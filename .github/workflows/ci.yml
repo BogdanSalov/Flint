@@ -26,3 +26,8 @@ jobs:
         run: cargo +stable run --locked -- check examples/systems.flint
       - name: Inspect typed expressions
         run: cargo +stable run --locked -- types examples/hello.flint
+      - name: Lower and verify IR examples
+        run: |
+          cargo +stable run --locked -- ir examples/hello.flint
+          cargo +stable run --locked -- ir examples/systems.flint
+          cargo +stable run --locked -- ir examples/nullability.flint

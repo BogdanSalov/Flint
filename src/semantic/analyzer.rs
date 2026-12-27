@@ -73,6 +73,7 @@ pub fn analyze_with_options(program:&Program,options:SemanticOptions)->SemanticO
         a.error(SemanticErrorKind::InvalidType,program.span,"target pointer width must be 16, 32, 64 or 128","target");
         a.options=SemanticOptions::default();
     }
+    a.output.options=a.options;
     a.collect(&program.items,&[]);
     a.validate_imports();
     // Resolve declarations independently of source order.
@@ -222,6 +223,9 @@ impl<'a> Analyzer<'a>{
             }else{next};
             if let Some(value)=value {
                 if !values.insert(value){self.error(SemanticErrorKind::InvalidConstant,variant.span,format!("duplicate enum discriminant {value}"),"enum");}
+                if let Some(symbol)=self.output.symbols.iter().find(|s|s.kind==SymbolKind::EnumVariant && s.span==variant.name.span){
+                    self.output.enum_discriminants.insert(symbol.id,value);
+                }
                 next=value.checked_add(1);
             }else{self.error(SemanticErrorKind::InvalidConstant,variant.span,"invalid or overflowing enum discriminant","enum");next=None;}
         }

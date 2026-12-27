@@ -131,6 +131,13 @@ impl std::error::Error for SemanticDiagnostic {}
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct SemanticOutput {
+    pub options: SemanticOptions,
+    /// Resolved enum variant used by a pattern (keyed by pattern span).
+    pub pattern_variants: HashMap<Span, SymbolId>,
+    /// Locals introduced by a match arm, shared by all or-pattern alternatives.
+    pub pattern_bindings: HashMap<Span, Vec<SymbolId>>,
+    /// Evaluated symbolic enum tags, independent of physical enum layout.
+    pub enum_discriminants: HashMap<SymbolId, i128>,
     pub symbols: Vec<Symbol>,
     pub scopes: Vec<Scope>,
     /// Keys refer to expression spans in the original AST.

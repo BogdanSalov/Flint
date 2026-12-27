@@ -20,7 +20,8 @@ impl Analyzer<'_>{
             let coverage=self.pattern(&arm.pattern,&ty,&mut bindings);
             let mut bindings:Vec<_>=bindings.into_values().collect();
             bindings.sort_by_key(|(name,_)|name.span.start.byte);
-            for (name,ty) in bindings{self.declare_local(&name,SymbolKind::PatternBinding,ty,false,true);}
+            let ids=bindings.into_iter().map(|(name,ty)|self.declare_local(&name,SymbolKind::PatternBinding,ty,false,true)).collect();
+            self.output.pattern_bindings.insert(arm.pattern.span,ids);
             if let Some(guard)=&arm.guard{
                 let actual=self.expression(guard,Some(&T::BOOL),false).ty;self.require(&T::BOOL,&actual,guard.span,"match guard");
                 self.refine(guard,true);
@@ -89,6 +90,7 @@ impl Analyzer<'_>{
         let Some(Decl::Variant(parent,v))=self.decls[id.0]else{
             self.pattern_error(path.span,"expected an enum variant");return Vec::new();
         };
+        self.output.pattern_variants.insert(span,id);
         let expected=self.resolve_decl(parent);
         self.require(&expected,ty,span,"enum pattern");
         let params=match &v.payload{
