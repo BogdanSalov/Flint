@@ -4,7 +4,7 @@ Flint is an experimental systems programming language designed for static,
 strict typing and low-level programming, including inline assembly.
 
 The compiler front end includes a handwritten lexer, recursive-descent parser,
-Pratt expression parser, owned AST, a multi-pass semantic analyzer, typed, target-independent IR, and a verified IR optimizer. It has no external dependencies.
+Pratt expression parser, owned AST, a multi-pass semantic analyzer, typed, target-independent IR, a verified IR optimizer, and an x86-64 backend. It has no external dependencies.
 Both lexer and parser retain half-open UTF-8 source spans and recoverable diagnostics.
 
 ## Try it
@@ -22,6 +22,9 @@ cargo run -- types examples/hello.flint
 cargo run -- ir examples/systems.flint
 cargo run -- opt examples/optimizer.flint -O2
 cargo run -- opt-stats examples/optimizer.flint
+cargo run -- asm examples/native.flint
+cargo run -- build examples/native.flint -o native
+./native # exit status 42
 ```
 
 Example of Flint source syntax:
@@ -62,7 +65,8 @@ assert_eq!(output.program.items.len(), 1);
 - [Semantic analysis specification](docs/semantic.md)
 - [Intermediate representation specification](docs/ir.md)
 - [IR optimizer specification](docs/optimizer.md)
+- [x86-64 backend specification](docs/backend-x86_64.md)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 
-**Status:** lexer + parser + AST + semantic analyzer (symbol resolution, strict type checking, pointer nullability and initial flow validation) + verified control-flow IR + target-independent IR optimization. Lifetime/borrow checking, full target layout/ABI, inline assembly validation, target-specific optimizations and machine-code generation are not implemented yet.
+**Status:** lexer + parser + AST + semantic analyzer (symbol resolution, strict type checking, pointer nullability and initial flow validation) + verified control-flow IR + target-independent IR optimization + x86-64 assembly and ELF build pipeline. Lifetime/borrow checking, additional target ABIs, advanced register allocation, target-specific optimizations and MyOS runtime integration remain future work.

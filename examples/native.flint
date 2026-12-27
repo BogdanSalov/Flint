@@ -1,0 +1,23 @@
+// Freestanding Linux/x86-64 executable; no libc dependency.
+fn sum(n: u32) -> u32 {
+    let mut index: u32 = 0;
+    let mut total: u32 = 0;
+    while index < n {
+        total += index;
+        index += 1;
+    }
+    return total;
+}
+
+fn main() -> i32 {
+    let mut value: u32 = 12;
+    let ptr: &mut u32 = &mut value;
+    *ptr += sum(6);
+    let factors: [u32; 3] = [4, 5, 6];
+    unsafe {
+        asm {
+            nop
+        }
+    }
+    return (value + factors[0] + factors[1] + factors[2]) as i32;
+}

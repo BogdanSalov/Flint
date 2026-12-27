@@ -40,3 +40,17 @@ jobs:
           cargo +stable run --locked -- opt-stats examples/hello.flint
           cargo +stable run --locked -- opt-stats examples/systems.flint
           cargo +stable run --locked -- opt-stats examples/nullability.flint
+      - name: Build and run native ELF64
+        run: |
+          cargo +stable run --locked -- build examples/native.flint -O2 -o /tmp/flint-native
+          readelf -h /tmp/flint-native
+          set +e
+          /tmp/flint-native
+          status=$?
+          set -e
+          test "$status" = 42
+      - name: Emit relocatable ELF64 objects
+        run: |
+          cargo +stable run --locked -- obj examples/systems.flint -o /tmp/flint-systems.o
+          readelf -h /tmp/flint-systems.o
+          cargo +stable run --locked -- layout examples/systems.flint
