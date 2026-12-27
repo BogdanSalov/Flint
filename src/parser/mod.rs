@@ -8,7 +8,7 @@ mod types;
 
 use crate::ast::{Item, Name, Node, Path, Program};
 use crate::lexer::{lex, Diagnostic as LexDiagnostic};
-use crate::token::{Keyword as K, Position, Span, Symbol as S, Token, TokenKind as T};
+use crate::token::{Keyword as K, Position, PrimitiveType as P, Span, Symbol as S, Token, TokenKind as T};
 use std::fmt;
 
 const MAX_NESTING: usize = 64;
@@ -145,10 +145,19 @@ impl<'a> Parser<'a> {
         let token = self.eat(T::Identifier).ok_or_else(|| self.expected("identifier"))?;
         Ok(Node::new(self.text(token), token.span))
     }
+    fn qualified_str(&self) -> bool {
+        self.kind() == T::Primitive(P::Str) && self.tokens.get(self.cursor+1).is_some_and(|t|t.kind==T::Symbol(S::Scope))
+    }
+    fn path_segment(&mut self) -> PResult<Name> {
+        if self.kind()==T::Primitive(P::Str) {
+            let token=self.bump();
+            Ok(Node::new(self.text(token),token.span))
+        } else { self.name() }
+    }
     fn path(&mut self) -> PResult<Path> {
         let start = self.start();
-        let mut segments = vec![self.name()?];
-        while self.eat_sym(S::Scope) { segments.push(self.name()?); }
+        let mut segments = vec![if self.qualified_str(){self.path_segment()?}else{self.name()?}];
+        while self.eat_sym(S::Scope) { segments.push(self.path_segment()?); }
         Ok(self.node(start, segments))
     }
 

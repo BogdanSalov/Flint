@@ -1,0 +1,19 @@
+import std::str;
+import std::sys;
+
+fn main() -> i32 {
+    unsafe {
+        let text = str::from_str("Привіт");
+        if text != null {
+            if !str::push_str(text, ", Flint!\n") { str::destroy(text); return 1; }
+            let view = str::as_str(text);
+            let bytes = str::as_ptr(view);
+            if bytes != null {
+                let written = sys::write(sys::STDOUT,bytes,str::len(view));
+                str::destroy(text);
+                if written == 21isize { return 0; }
+            } else { str::destroy(text); }
+        }
+    }
+    return 2;
+}

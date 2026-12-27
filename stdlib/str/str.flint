@@ -1,0 +1,448 @@
+// UTF-8 borrowed string operations and explicitly owned dynamic String.
+// Target: current Flint x86-64 str descriptor (data pointer, byte length).
+pub module std::str {
+    import std::mem;
+    import std::alloc;
+
+    // Opaque header. Single owner; the heap allocator requires serialization.
+    pub struct String {
+        data: ?*mut u8,
+        length: usize,
+        capacity: usize,
+    }
+
+    pub fn len(text: str) -> usize {
+        unsafe {
+            let descriptor = &text as *const usize;
+            return descriptor[1];
+        }
+    }
+    // Every well-formed descriptor references its bytes; use nullable raw
+    // pointer because Flint cannot statically prove an integer cast non-null.
+    pub fn as_ptr(text: str) -> ?*const u8 {
+        unsafe {
+            let descriptor = &text as *const usize;
+            return descriptor[0] as ?*const u8;
+        }
+    }
+    pub fn is_empty(text: str) -> bool { return len(text) == 0usize; }
+    unsafe fn view(data: *const u8, count: usize) -> str {
+        if count == 0usize { return ""; }
+        let descriptor = (data as usize, count);
+        let address = &descriptor as *const str;
+        return *address;
+    }
+    fn continuation(byte: u8) -> bool { return (byte & 0xc0u8) == 0x80u8; }
+
+    // Decode one Unicode scalar, returning (valid, scalar, next byte offset).
+    // Reject overlong sequences, surrogate halves, invalid continuations and
+    // code points outside Unicode. Never access bytes beyond count.
+    unsafe fn decode(data: *const u8, count: usize, offset: usize) -> (bool, u32, usize) {
+        if offset >= count { return (false, 0u32, offset); }
+        let first = data[offset];
+        if first < 0x80u8 { return (true, first as u32, offset + 1usize); }
+        let mut width: usize = 0;
+        let mut scalar: u32 = 0;
+        let mut minimum: u32 = 0;
+        if first >= 0xc2u8 && first <= 0xdfu8 {
+            width = 2usize; scalar = (first & 0x1fu8) as u32; minimum = 0x80u32;
+        } else if first >= 0xe0u8 && first <= 0xefu8 {
+            width = 3usize; scalar = (first & 0x0fu8) as u32; minimum = 0x800u32;
+        } else if first >= 0xf0u8 && first <= 0xf4u8 {
+            width = 4usize; scalar = (first & 0x07u8) as u32; minimum = 0x10000u32;
+        } else { return (false, 0u32, offset); }
+        if width > count - offset { return (false, 0u32, offset); }
+        let mut i: usize = 1;
+        while i < width {
+            let byte = data[offset+i];
+            if !continuation(byte) { return (false, 0u32, offset); }
+            scalar = (scalar << 6u32) | ((byte & 0x3fu8) as u32);
+            i += 1usize;
+        }
+        if scalar < minimum || scalar > 0x10ffffu32 || (scalar >= 0xd800u32 && scalar <= 0xdfffu32) {
+            return (false, 0u32, offset);
+        }
+        return (true, scalar, offset + width);
+    }
+    pub unsafe fn validate_utf8(data: *const u8, count: usize) -> bool {
+        let mut i: usize = 0;
+        while i < count {
+            match decode(data, count, i) {
+                (ok, scalar, next) => { if !ok { return false; } i = next; }
+            }
+        }
+        return true;
+    }
+    // Caller owns readable immutable bytes for the lifetime of the view.
+    pub unsafe fn from_utf8(data: *const u8, count: usize) -> (bool, str) {
+        if !validate_utf8(data,count) { return (false,""); }
+        return (true,view(data,count));
+    }
+    pub fn char_count(text: str) -> usize {
+        let p = as_ptr(text);
+        let n = len(text);
+        let mut i: usize = 0;
+        let mut chars: usize = 0;
+        unsafe {
+            if p != null {
+                while i < n {
+                    if !continuation(p[i]) { chars += 1usize; }
+                    i += 1usize;
+                }
+            }
+        }
+        return chars;
+    }
+    pub fn char_at(text: str, index: usize) -> (bool,u32) {
+        let p = as_ptr(text);
+        let n = len(text);
+        let mut i: usize = 0;
+        let mut k: usize = 0;
+        unsafe {
+            if p != null {
+                while i < n {
+                    match decode(p,n,i) {
+                        (ok,scalar,next) => {
+                            if !ok { return (false,0u32); }
+                            if k == index { return (true,scalar); }
+                            k += 1usize;
+                            i = next;
+                        }
+                    }
+                }
+            }
+        }
+        return (false,0u32);
+    }
+    pub fn byte_at(text: str,index: usize) -> (bool,u8) {
+        if index >= len(text) { return (false,0u8); }
+        let p = as_ptr(text);
+        unsafe { if p != null { return (true,p[index]); } }
+        return (false,0u8);
+    }
+    pub fn is_char_boundary(text: str,index: usize) -> bool {
+        if index > len(text) { return false; }
+        if index == 0usize || index == len(text) { return true; }
+        match byte_at(text,index) { (ok,byte) => { return ok && !continuation(byte); } }
+    }
+    // Byte offsets, end exclusive. No UTF-8 code point may be split.
+    pub fn slice(text: str,start: usize,end: usize) -> (bool,str) {
+        if start > end || end > len(text) || !is_char_boundary(text,start) || !is_char_boundary(text,end) {
+            return (false,"");
+        }
+        if start == end { return (true,""); }
+        let p = as_ptr(text);
+        unsafe {
+            if p != null { return (true,view(&p[start] as *const u8,end-start)); }
+        }
+        return (false,"");
+    }
+    pub fn equal(a: str,b: str) -> bool { return a == b; }
+    pub fn compare(a: str,b: str) -> i32 {
+        let an = len(a); let bn = len(b);
+        let mut n = an;
+        if bn < n { n = bn; }
+        if n != 0usize {
+            let ap = as_ptr(a); let bp = as_ptr(b);
+            unsafe { if ap != null { if bp != null {
+                let order = mem::compare(ap,bp,n);
+                if order != 0 { return order; }
+            }}}
+        }
+        if an < bn { return -1; }
+        if an > bn { return 1; }
+        return 0;
+    }
+    pub fn starts_with(text: str,prefix: str) -> bool {
+        let n = len(prefix);
+        if n == 0usize { return true; }
+        if n > len(text) { return false; }
+        let a = as_ptr(text); let b = as_ptr(prefix);
+        unsafe { if a != null { if b != null { return mem::equal(a,b,n); } } }
+        return false;
+    }
+    pub fn ends_with(text: str,suffix: str) -> bool {
+        let n = len(suffix); let total = len(text);
+        if n == 0usize { return true; }
+        if n > total { return false; }
+        let a = as_ptr(text); let b = as_ptr(suffix);
+        unsafe { if a != null { if b != null {
+            return mem::equal(&a[total-n] as *const u8,b,n);
+        }}}
+        return false;
+    }
+    pub fn find(text: str,needle: str) -> (bool,usize) {
+        let n = len(needle); let total = len(text);
+        if n == 0usize { return (true,0usize); }
+        if n > total { return (false,0usize); }
+        let a = as_ptr(text); let b = as_ptr(needle);
+        unsafe { if a != null { if b != null {
+            let mut i:usize=0;
+            while i <= total-n {
+                if mem::equal(&a[i] as *const u8,b,n) { return (true,i); }
+                if i == total-n { break; }
+                i+=1usize;
+            }
+        }}}
+        return (false,0usize);
+    }
+    pub fn rfind(text: str,needle: str) -> (bool,usize) {
+        let n = len(needle); let total = len(text);
+        if n == 0usize { return (true,total); }
+        if n > total { return (false,0usize); }
+        let a = as_ptr(text); let b = as_ptr(needle);
+        unsafe { if a != null { if b != null {
+            let mut i=total-n;
+            loop {
+                if mem::equal(&a[i] as *const u8,b,n) { return (true,i); }
+                if i==0usize { break; }
+                i-=1usize;
+            }
+        }}}
+        return (false,0usize);
+    }
+    pub fn contains(text: str,needle: str) -> bool {
+        match find(text,needle) { (ok,index) => { return ok; } }
+    }
+    fn ascii_space(byte: u8) -> bool {
+        return byte==32u8 || (byte>=9u8 && byte<=13u8);
+    }
+    pub fn trim_ascii(text: str) -> str {
+        let p=as_ptr(text);
+        let mut start:usize=0;
+        let mut end=len(text);
+        unsafe { if p!=null{
+            while start<end && ascii_space(p[start]) { start+=1usize; }
+            while end>start && ascii_space(p[end-1usize]) { end-=1usize; }
+            if start==end { return ""; }
+            return view(&p[start] as *const u8,end-start);
+        }}
+        return "";
+    }
+    pub fn is_ascii(text: str) -> bool {
+        let p=as_ptr(text);
+        let n=len(text);
+        let mut i:usize=0;
+        unsafe { if p!=null{
+            while i<n { if p[i]>=128u8 { return false; } i+=1usize; }
+        }}
+        return true;
+    }
+
+    // Opaque manually owned heap header. A null result is allocation failure.
+    pub unsafe fn new() -> ?*mut String {
+        let raw=alloc::alloc_aligned(sizeof(String),alignof(String));
+        if raw!=null{
+            let result=raw as ?*mut String;
+            if result!=null {
+                result.data=null;result.length=0usize;result.capacity=0usize;
+                return result;
+            }
+            alloc::free(raw);
+        }
+        return null;
+    }
+    pub unsafe fn destroy(s: ?*mut String) -> void {
+        if s!=null { alloc::free(s.data); alloc::free(s as *mut u8); }
+    }
+    pub unsafe fn string_len(s: *const String) -> usize { return s.length; }
+    pub unsafe fn capacity(s: *const String) -> usize { return s.capacity; }
+    // View is invalidated by mutations/reallocation/destroy. No lifetime
+    // enforcement is available yet; callers must not retain it past these.
+    pub unsafe fn as_str(s: *const String) -> str {
+        if s.length==0usize { return ""; }
+        let p=s.data;
+        if p!=null { return view(p,s.length); }
+        return "";
+    }
+    pub unsafe fn clear(s: *mut String) -> void {
+        s.length=0usize;
+        let p=s.data;
+        if p!=null { p[0]=0u8; }
+    }
+    // Reserve capacity for additional bytes, growth geometric, trailing NUL
+    // excluded from the public capacity. Failure does not alter the string.
+    pub unsafe fn reserve(s: *mut String,additional: usize) -> bool {
+        match mem::checked_add(s.length,additional) {
+            (ok,needed) => {
+                if !ok { return false; }
+                if needed<=s.capacity { return true; }
+                let mut cap=s.capacity;
+                if cap<16usize { cap=16usize; }
+                while cap<needed {
+                    if cap>(~0usize)/2usize { cap=needed;break; }
+                    cap*=2usize;
+                }
+                match mem::checked_add(cap,1usize) {
+                    (valid,bytes) => {
+                        if !valid { return false; }
+                        let replacement=alloc::realloc(s.data,bytes);
+                        if replacement!=null {
+                            replacement[s.length]=0u8;
+                            s.data=replacement;s.capacity=cap;
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+        }
+    }
+    pub unsafe fn push_str(s: *mut String,text: str) -> bool {
+        let n=len(text);
+        if n==0usize { return true; }
+        let source=as_ptr(text);
+        if source!=null {
+            let old=s.data;
+            let old_len=s.length;
+            let mut alias=false;
+            let mut offset:usize=0;
+            if old!=null {
+                let addr=source as usize;let base=old as usize;
+                if addr>=base && addr-base<old_len && n<=old_len-(addr-base) {
+                    alias=true;offset=addr-base;
+                }
+            }
+            if !reserve(s,n) { return false; }
+            let target=s.data;
+            if target!=null {
+                let dst=&mut target[old_len] as *mut u8;
+                if alias { mem::move_bytes(dst,&target[offset] as *const u8,n); }
+                else { mem::move_bytes(dst,source,n); }
+                s.length=old_len+n;
+                target[s.length]=0u8;
+                return true;
+            }
+        }
+        return false;
+    }
+    pub unsafe fn from_str(text: str) -> ?*mut String {
+        let s=new();
+        if s!=null {
+            if push_str(s,text) { return s; }
+            destroy(s);
+        }
+        return null;
+    }
+    pub unsafe fn clone(s: *const String) -> ?*mut String { return from_str(as_str(s)); }
+    pub unsafe fn concat(a: str,b: str) -> ?*mut String {
+        let s=from_str(a);
+        if s!=null {
+            if push_str(s,b) { return s; }
+            destroy(s);
+        }
+        return null;
+    }
+    pub unsafe fn truncate(s: *mut String,n: usize) -> bool {
+        if n>s.length || !is_char_boundary(as_str(s),n) { return false; }
+        s.length=n;
+        let p=s.data;
+        if p!=null { p[n]=0u8; }
+        return true;
+    }
+    pub unsafe fn push_codepoint(s: *mut String,scalar: u32) -> bool {
+        if scalar>0x10ffffu32 || (scalar>=0xd800u32 && scalar<=0xdfffu32) { return false; }
+        let mut bytes:[u8;4]=[0,0,0,0];
+        let mut n:usize=0;
+        if scalar<0x80u32 {
+            bytes[0]=scalar as u8;n=1usize;
+        }else if scalar<0x800u32{
+            bytes[0]=(0xc0u32|(scalar>>6u32)) as u8;
+            bytes[1]=(0x80u32|(scalar&0x3fu32)) as u8;n=2usize;
+        }else if scalar<0x10000u32{
+            bytes[0]=(0xe0u32|(scalar>>12u32)) as u8;
+            bytes[1]=(0x80u32|((scalar>>6u32)&0x3fu32)) as u8;
+            bytes[2]=(0x80u32|(scalar&0x3fu32)) as u8;n=3usize;
+        }else{
+            bytes[0]=(0xf0u32|(scalar>>18u32)) as u8;
+            bytes[1]=(0x80u32|((scalar>>12u32)&0x3fu32)) as u8;
+            bytes[2]=(0x80u32|((scalar>>6u32)&0x3fu32)) as u8;
+            bytes[3]=(0x80u32|(scalar&0x3fu32)) as u8;n=4usize;
+        }
+        return push_str(s,view(&bytes[0] as *const u8,n));
+    }
+    pub unsafe fn push_char(s: *mut String,c: char) -> bool { return push_codepoint(s,c as u32); }
+    pub unsafe fn make_ascii_uppercase(s: *mut String) -> void {
+        let p=s.data;
+        if p!=null{
+            let mut i:usize=0;
+            while i<s.length{if p[i]>=97u8 && p[i]<=122u8{p[i]-=32u8;}i+=1usize;}
+        }
+    }
+    pub unsafe fn make_ascii_lowercase(s: *mut String) -> void {
+        let p=s.data;
+        if p!=null{
+            let mut i:usize=0;
+            while i<s.length{if p[i]>=65u8 && p[i]<=90u8{p[i]+=32u8;}i+=1usize;}
+        }
+    }
+    pub unsafe fn to_ascii_uppercase(text: str) -> ?*mut String {
+        let s=from_str(text);
+        if s!=null{make_ascii_uppercase(s);}
+        return s;
+    }
+    pub unsafe fn to_ascii_lowercase(text: str) -> ?*mut String {
+        let s=from_str(text);
+        if s!=null{make_ascii_lowercase(s);}
+        return s;
+    }
+
+    // Strict decimal input, no whitespace or separators. Check before each
+    // multiply/add; signed parsing permits + and - and i64::MIN.
+    unsafe fn parse_magnitude(data: *const u8,start: usize,count: usize,limit: u64) -> (bool,u64) {
+        if start>=count{return (false,0u64);}
+        let mut result:u64=0;
+        let mut i=start;
+        while i<count{
+            let b=data[i];
+            if b<48u8||b>57u8{return (false,0u64);}
+            let digit=(b-48u8) as u64;
+            if result>(limit-digit)/10u64{return (false,0u64);}
+            result=result*10u64+digit;i+=1usize;
+        }
+        return (true,result);
+    }
+    pub fn parse_u64(text: str) -> (bool,u64) {
+        let p=as_ptr(text);
+        unsafe { if p!=null{return parse_magnitude(p,0usize,len(text),~0u64);} }
+        return (false,0u64);
+    }
+    pub fn parse_i64(text: str) -> (bool,i64) {
+        let p=as_ptr(text);let n=len(text);
+        if n==0usize{return (false,0i64);}
+        unsafe { if p!=null{
+            let mut i:usize=0;
+            let mut negative=false;
+            if p[0]==45u8{negative=true;i=1usize;}
+            else if p[0]==43u8{i=1usize;}
+            let mut limit:u64=9223372036854775807u64;
+            if negative{limit=9223372036854775808u64;}
+            match parse_magnitude(p,i,n,limit){
+                (ok,magnitude)=>{
+                    if !ok{return (false,0i64);}
+                    if negative{return (true,(0u64-magnitude) as i64);}
+                    return (true,magnitude as i64);
+                }
+            }
+        }}
+        return (false,0i64);
+    }
+    unsafe fn format_magnitude(value: u64,negative: bool) -> ?*mut String {
+        let mut bytes:[u8;21]=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+        let mut remaining=value;
+        let mut i:usize=21;
+        loop{
+            i-=1usize;
+            bytes[i]=48u8+(remaining%10u64) as u8;
+            remaining/=10u64;
+            if remaining==0u64{break;}
+        }
+        if negative{i-=1usize;bytes[i]=45u8;}
+        return from_str(view(&bytes[i] as *const u8,21usize-i));
+    }
+    pub unsafe fn format_u64(value: u64) -> ?*mut String { return format_magnitude(value,false); }
+    pub unsafe fn format_i64(value: i64) -> ?*mut String {
+        if value<0i64{return format_magnitude(0u64-(value as u64),true);}
+        return format_magnitude(value as u64,false);
+    }
+}

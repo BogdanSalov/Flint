@@ -70,7 +70,7 @@ echo $?   # 42
 ```
 
 Separate startup objects for custom link pipelines (the runtime command also
-emits [std::sys](sys.md) and [std::mem](mem.md) archives `libflint_sys.a` and `libflint_mem.a`, plus the [std::alloc](alloc.md) archive `libflint_alloc.a`):
+emits [std::sys](sys.md) and [std::mem](mem.md) archives `libflint_sys.a` and `libflint_mem.a`, plus the [std::alloc](alloc.md) archive `libflint_alloc.a` and [std::str](str.md) archive `libflint_str.a`):
 
 ```sh
 cargo run -- runtime /tmp/flint-rt

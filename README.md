@@ -36,6 +36,8 @@ cargo run -- build examples/alloc.flint -o alloc-demo
 ./alloc-demo # exit status 42
 cargo run -- build examples/write_str.flint -o write-str
 ./write-str # Привіт, Flint!
+cargo run -- build examples/string.flint -o string-demo
+./string-demo # Привіт, Flint!
 ```
 
 Example of Flint source syntax:
@@ -81,6 +83,7 @@ assert_eq!(output.program.items.len(), 1);
 - [Standard library: std::sys](docs/sys.md) (Linux x86-64 direct syscalls)
 - [Standard library: std::mem](docs/mem.md) (OS-independent memory primitives)
 - [Standard library: std::alloc](docs/alloc.md) (Linux arena heap allocator)
+- [Standard library: std::str](docs/str.md) (UTF-8 views and owned strings)
 - [Example source](examples/hello.flint)
 - License: Apache-2.0
 

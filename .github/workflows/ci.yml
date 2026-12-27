@@ -115,3 +115,12 @@ jobs:
           test -z "$(nm -u /tmp/flint-alloc-manual)"
           cargo +stable run --locked -- build examples/write_str.flint -o /tmp/flint-write-str
           test "$(/tmp/flint-write-str)" = "Привіт, Flint!"
+      - name: Compile and run Flint std::str
+        run: |
+          cargo +stable run --locked -- check examples/string.flint
+          cargo +stable run --locked -- build examples/string.flint -o /tmp/flint-string
+          test "$(/tmp/flint-string)" = "Привіт, Flint!"
+          cargo +stable run --locked -- obj examples/string.flint --entry -o /tmp/flint-string-main.o
+          ld -m elf_x86_64 -static --fatal-warnings -e _start -o /tmp/flint-string-manual /tmp/flint-rt/crt0.o /tmp/flint-rt/runtime.o /tmp/flint-string-main.o /tmp/flint-rt/libflint_str.a /tmp/flint-rt/libflint_alloc.a /tmp/flint-rt/libflint_sys.a /tmp/flint-rt/libflint_mem.a
+          test "$(/tmp/flint-string-manual)" = "Привіт, Flint!"
+          test -z "$(nm -u /tmp/flint-string-manual)"

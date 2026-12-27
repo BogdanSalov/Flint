@@ -1,0 +1,45 @@
+// Public UTF-8 and owned String interface.
+pub module std::str {
+    pub struct String { data: ?*mut u8, length: usize, capacity: usize }
+    pub extern "flint" fn len(text: str) -> usize;
+    pub extern "flint" fn as_ptr(text: str) -> ?*const u8;
+    pub extern "flint" fn is_empty(text: str) -> bool;
+    pub extern "flint" unsafe fn validate_utf8(data: *const u8, count: usize) -> bool;
+    pub extern "flint" unsafe fn from_utf8(data: *const u8, count: usize) -> (bool, str);
+    pub extern "flint" fn char_count(text: str) -> usize;
+    pub extern "flint" fn char_at(text: str, index: usize) -> (bool,u32);
+    pub extern "flint" fn byte_at(text: str,index: usize) -> (bool,u8);
+    pub extern "flint" fn is_char_boundary(text: str,index: usize) -> bool;
+    pub extern "flint" fn slice(text: str,start: usize,end: usize) -> (bool,str);
+    pub extern "flint" fn equal(a: str,b: str) -> bool;
+    pub extern "flint" fn compare(a: str,b: str) -> i32;
+    pub extern "flint" fn starts_with(text: str,prefix: str) -> bool;
+    pub extern "flint" fn ends_with(text: str,suffix: str) -> bool;
+    pub extern "flint" fn find(text: str,needle: str) -> (bool,usize);
+    pub extern "flint" fn rfind(text: str,needle: str) -> (bool,usize);
+    pub extern "flint" fn contains(text: str,needle: str) -> bool;
+    pub extern "flint" fn trim_ascii(text: str) -> str;
+    pub extern "flint" fn is_ascii(text: str) -> bool;
+    pub extern "flint" unsafe fn new() -> ?*mut String;
+    pub extern "flint" unsafe fn destroy(s: ?*mut String) -> void;
+    pub extern "flint" unsafe fn string_len(s: *const String) -> usize;
+    pub extern "flint" unsafe fn capacity(s: *const String) -> usize;
+    pub extern "flint" unsafe fn as_str(s: *const String) -> str;
+    pub extern "flint" unsafe fn clear(s: *mut String) -> void;
+    pub extern "flint" unsafe fn reserve(s: *mut String,additional: usize) -> bool;
+    pub extern "flint" unsafe fn push_str(s: *mut String,text: str) -> bool;
+    pub extern "flint" unsafe fn from_str(text: str) -> ?*mut String;
+    pub extern "flint" unsafe fn clone(s: *const String) -> ?*mut String;
+    pub extern "flint" unsafe fn concat(a: str,b: str) -> ?*mut String;
+    pub extern "flint" unsafe fn truncate(s: *mut String,n: usize) -> bool;
+    pub extern "flint" unsafe fn push_codepoint(s: *mut String,scalar: u32) -> bool;
+    pub extern "flint" unsafe fn push_char(s: *mut String,c: char) -> bool;
+    pub extern "flint" unsafe fn make_ascii_uppercase(s: *mut String) -> void;
+    pub extern "flint" unsafe fn make_ascii_lowercase(s: *mut String) -> void;
+    pub extern "flint" unsafe fn to_ascii_uppercase(text: str) -> ?*mut String;
+    pub extern "flint" unsafe fn to_ascii_lowercase(text: str) -> ?*mut String;
+    pub extern "flint" fn parse_u64(text: str) -> (bool,u64);
+    pub extern "flint" fn parse_i64(text: str) -> (bool,i64);
+    pub extern "flint" unsafe fn format_u64(value: u64) -> ?*mut String;
+    pub extern "flint" unsafe fn format_i64(value: i64) -> ?*mut String;
+}

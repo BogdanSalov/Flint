@@ -120,6 +120,7 @@ impl Parser<'_> {
         }
         let kind = match self.kind() {
             T::Identifier => ExprKind::Name(self.path()?),
+            T::Primitive(_) if self.qualified_str() => ExprKind::Name(self.path()?),
             T::Symbol(S::LeftParen) => {
                 self.bump();
                 if self.eat_sym(S::RightParen) { ExprKind::Tuple(Vec::new()) }

@@ -9,6 +9,7 @@ impl Parser<'_> {
     fn type_inner(&mut self) -> PResult<Type> {
         let start = self.start();
         let kind = match self.kind() {
+            T::Primitive(_) if self.qualified_str() => TypeKind::Named(self.path()?),
             T::Primitive(primitive) => { self.bump(); TypeKind::Primitive(primitive) }
             T::Identifier => TypeKind::Named(self.path()?),
             T::Symbol(S::Star | S::Question) => {

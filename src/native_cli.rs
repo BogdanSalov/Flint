@@ -9,7 +9,7 @@ pub fn run(command:&str,source:Option<OsString>,mut args:impl Iterator<Item=OsSt
     if command=="runtime"{
         if args.next().is_some(){return usage();}
         return match write_linux_runtime_objects(&source){
-            Ok(objects)=>{eprintln!("wrote {}\nwrote {}\nwrote {}\nwrote {}\nwrote {}",objects.crt0.display(),objects.runtime.display(),objects.sys.display(),objects.mem.display(),objects.alloc.display());ExitCode::SUCCESS}
+            Ok(objects)=>{eprintln!("wrote {}\nwrote {}\nwrote {}\nwrote {}\nwrote {}\nwrote {}",objects.crt0.display(),objects.runtime.display(),objects.sys.display(),objects.mem.display(),objects.alloc.display(),objects.strings.display());ExitCode::SUCCESS}
             Err(e)=>{eprintln!("{e}");ExitCode::FAILURE}
         };
     }
